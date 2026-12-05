@@ -51,6 +51,17 @@ jobs:
         # Aggregate Kover verification has no rules but compiles both release variants.
         run: ./gradlew --profile :ctap2:build :ctap2:koverXmlReport :ctap2-android:assembleRelease :ctap2-android:testDebugUnitTest :ctap2-android:lint check koverXmlReportOssDebug koverXmlReportGoogleDebug :app:stageSonarClasses :ctap2:stageSonarClasses :ctap2-android:stageSonarClasses :app:stageSonarLibraries -x :app:koverVerify
 
+      - name: Build installable OSS debug APK
+        run: ./gradlew :app:assembleOssDebug
+
+      - name: Upload installable OSS debug APK
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: connectbot-oss-debug-apk-${{ github.run_attempt }}
+          path: app/build/outputs/apk/oss/debug/app-oss-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Check CI helper scripts
         run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
 

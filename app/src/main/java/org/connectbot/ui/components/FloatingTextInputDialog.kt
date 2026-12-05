@@ -77,6 +77,7 @@ import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import org.connectbot.R
 import org.connectbot.service.TerminalBridge
+import org.connectbot.util.rememberTerminalTypefaceResultFromStoredValue
 import kotlin.math.roundToInt
 
 private const val PREF_FLOATING_INPUT_X = "floating_input_x"
@@ -132,6 +133,8 @@ fun FloatingTextInputDialog(
     // Text state and focus
     var text by remember { mutableStateOf(initialText) }
     val focusRequester = remember { FocusRequester() }
+    val terminalTypeface = rememberTerminalTypefaceResultFromStoredValue(bridge.fontFamily).typeface
+    val inputFontFamily = remember(terminalTypeface) { FontFamily(terminalTypeface) }
 
     // Request focus when shown
     LaunchedEffect(Unit) {
@@ -246,7 +249,7 @@ fun FloatingTextInputDialog(
                             keyboardType = KeyboardType.Text,
                         ),
                         textStyle = TextStyle(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = inputFontFamily,
                             letterSpacing = 0.sp,
                             color = MaterialTheme.colorScheme.onSurface,
                         ),

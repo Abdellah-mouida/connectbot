@@ -133,6 +133,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
@@ -1437,12 +1438,33 @@ fun ConsoleScreen(
             val density = LocalDensity.current
             TopAppBar(
                 title = {
-                    Text(
-                        currentBridge?.host?.nickname
-                            ?: stringResource(R.string.console_default_title),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    val host = currentBridge?.host
+                    val remoteIdentity = host?.let {
+                        when {
+                            it.username.isNotBlank() && it.hostname.isNotBlank() -> "${it.username}@${it.hostname}"
+                            it.hostname.isNotBlank() -> it.hostname
+                            else -> null
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.Center) {
+                        Text(
+                            host?.nickname ?: stringResource(R.string.console_default_title),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (remoteIdentity != null) {
+                            Text(
+                                text = remoteIdentity,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    letterSpacing = 0.sp,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 },
                 modifier = Modifier
                     .testTag("top_app_bar")

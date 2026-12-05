@@ -97,6 +97,40 @@ private val darkScheme = darkColorScheme(
     inversePrimary = md_theme_dark_inversePrimary,
 )
 
+private val amoledScheme = darkColorScheme(
+    primary = Color(0xFF40C4FF),
+    onPrimary = Color(0xFF003547),
+    primaryContainer = Color(0xFF00506A),
+    onPrimaryContainer = Color(0xFFB3E5FC),
+    secondary = Color(0xFF81D4FA),
+    onSecondary = Color(0xFF00344F),
+    secondaryContainer = Color(0xFF004D71),
+    onSecondaryContainer = Color(0xFFB3E5FC),
+    tertiary = Color(0xFF00B0FF),
+    onTertiary = Color(0xFF003547),
+    error = md_theme_dark_error,
+    errorContainer = md_theme_dark_errorContainer,
+    onError = md_theme_dark_onError,
+    onErrorContainer = md_theme_dark_onErrorContainer,
+    background = Color.Black,
+    onBackground = Color(0xFFE2E2E5),
+    surface = Color.Black,
+    onSurface = Color(0xFFE2E2E5),
+    surfaceVariant = Color(0xFF151515),
+    onSurfaceVariant = Color(0xFFBDBDBD),
+    outline = Color(0xFF666666),
+    inverseOnSurface = Color.Black,
+    inverseSurface = Color(0xFFE2E2E5),
+    inversePrimary = Color(0xFF0288D1),
+    surfaceDim = Color.Black,
+    surfaceBright = Color(0xFF292929),
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = Color(0xFF080808),
+    surfaceContainer = Color(0xFF0D0D0D),
+    surfaceContainerHigh = Color(0xFF151515),
+    surfaceContainerHighest = Color(0xFF202020),
+)
+
 @Composable
 fun ConnectBotTheme(
     modifier: Modifier = Modifier,
@@ -107,10 +141,12 @@ fun ConnectBotTheme(
 ) {
     val darkTheme = when (themeMode) {
         ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
+        ThemeMode.DARK, ThemeMode.AMOLED -> true
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
     val colorScheme = when {
+        themeMode == ThemeMode.AMOLED -> amoledScheme
+
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)

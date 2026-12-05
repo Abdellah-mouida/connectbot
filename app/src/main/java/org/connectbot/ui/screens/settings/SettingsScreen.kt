@@ -565,12 +565,14 @@ fun SettingsScreenContent(
                         ThemeMode.SYSTEM -> stringResource(R.string.pref_theme_system)
                         ThemeMode.LIGHT -> stringResource(R.string.pref_theme_light)
                         ThemeMode.DARK -> stringResource(R.string.pref_theme_dark)
+                        ThemeMode.AMOLED -> "AMOLED"
                     },
                     value = uiState.themeMode.name,
                     entries = listOf(
                         stringResource(R.string.pref_theme_system) to ThemeMode.SYSTEM.name,
                         stringResource(R.string.pref_theme_light) to ThemeMode.LIGHT.name,
                         stringResource(R.string.pref_theme_dark) to ThemeMode.DARK.name,
+                        "AMOLED" to ThemeMode.AMOLED.name,
                     ),
                     onValueChange = { onThemeModeChange(ThemeMode.fromString(it)) },
                 )

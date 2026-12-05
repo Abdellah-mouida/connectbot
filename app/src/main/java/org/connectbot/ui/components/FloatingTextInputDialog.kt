@@ -17,7 +17,9 @@
 
 package org.connectbot.ui.components
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,6 +55,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -61,15 +65,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import org.connectbot.R
 import org.connectbot.service.TerminalBridge
+import org.connectbot.util.rememberTerminalTypefaceResultFromStoredValue
 import kotlin.math.roundToInt
 
 private const val PREF_FLOATING_INPUT_X = "floating_input_x"
@@ -107,8 +115,8 @@ fun FloatingTextInputDialog(
     // Calculate screen dimensions
     val screenWidthPx = containerSize.width.toFloat()
     val screenHeightPx = containerSize.height.toFloat()
-    val minWidthPx = with(density) { MIN_WIDTH_DP.dp.toPx() }
-    val minHeightPx = with(density) { MIN_HEIGHT_DP.dp.toPx() }
+    val minWidthPx = with(density) { MIN_WIDTH_DP.dp.toPx() }.coerceAtMost(screenWidthPx)
+    val minHeightPx = with(density) { MIN_HEIGHT_DP.dp.toPx() }.coerceAtMost(screenHeightPx)
 
     // Load saved position/size or use defaults
     val savedX = prefs.getFloat(PREF_FLOATING_INPUT_X, DEFAULT_X_RATIO)
@@ -125,6 +133,8 @@ fun FloatingTextInputDialog(
     // Text state and focus
     var text by remember { mutableStateOf(initialText) }
     val focusRequester = remember { FocusRequester() }
+    val terminalTypeface = rememberTerminalTypefaceResultFromStoredValue(bridge.fontFamily).typeface
+    val inputFontFamily = remember(terminalTypeface) { FontFamily(terminalTypeface) }
 
     // Request focus when shown
     LaunchedEffect(Unit) {
@@ -167,19 +177,24 @@ fun FloatingTextInputDialog(
                 modifier = Modifier
                     .offset { IntOffset(offsetX.roundToInt(), offsetY.roundToInt()) }
                     .width(with(density) { windowWidthPx.toDp() })
-                    .background(
-                        MaterialTheme.colorScheme.surface,
-                        RoundedCornerShape(12.dp),
-                    ),
+                    .shadow(20.dp, RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.28f),
+                        RoundedCornerShape(18.dp),
+                    )
+                    .animateContentSize(),
             ) {
                 // Draggable header with send and close buttons
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(36.dp)
+                        .height(44.dp)
                         .background(
-                            MaterialTheme.colorScheme.primary,
-                            RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp),
+                            MaterialTheme.colorScheme.surfaceContainerHigh,
+                            RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
                         )
                         .pointerInput(screenWidthPx, screenHeightPx) {
                             detectDragGestures { change, dragAmount ->
@@ -200,8 +215,8 @@ fun FloatingTextInputDialog(
                 ) {
                     Text(
                         text = stringResource(R.string.terminal_text_input_dialog_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f),
                     )
 
@@ -212,7 +227,7 @@ fun FloatingTextInputDialog(
                         Icon(
                             Icons.Default.Close,
                             contentDescription = stringResource(R.string.button_close),
-                            tint = MaterialTheme.colorScheme.onPrimary,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -222,7 +237,7 @@ fun FloatingTextInputDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(with(density) { (windowHeightPx - 36.dp.toPx()).coerceAtLeast(minHeightPx).toDp() }),
+                        .height(with(density) { (windowHeightPx - 44.dp.toPx()).coerceAtLeast(minHeightPx).toDp() }),
                 ) {
                     TextField(
                         value = text,
@@ -233,14 +248,19 @@ fun FloatingTextInputDialog(
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Text,
                         ),
+                        textStyle = TextStyle(
+                            fontFamily = inputFontFamily,
+                            letterSpacing = 0.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        ),
                         visualTransformation = SpecialCharVisualTransformation,
                         colors = TextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                             focusedIndicatorColor = Color.Transparent,
                             unfocusedIndicatorColor = Color.Transparent,
                         ),
-                        shape = RoundedCornerShape(bottomStart = 12.dp),
+                        shape = RoundedCornerShape(bottomStart = 18.dp),
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -251,20 +271,23 @@ fun FloatingTextInputDialog(
                         modifier = Modifier
                             .fillMaxHeight()
                             .background(
-                                MaterialTheme.colorScheme.surfaceVariant,
-                                RoundedCornerShape(bottomEnd = 12.dp),
+                                MaterialTheme.colorScheme.surfaceContainerLow,
+                                RoundedCornerShape(bottomEnd = 18.dp),
                             ),
                         verticalArrangement = Arrangement.SpaceBetween,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         IconButton(
                             onClick = { sendText() },
-                            modifier = Modifier.size(48.dp),
+                            modifier = Modifier
+                                .padding(6.dp)
+                                .size(42.dp)
+                                .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(14.dp)),
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Filled.Send,
                                 contentDescription = stringResource(R.string.button_send),
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
                         }
 

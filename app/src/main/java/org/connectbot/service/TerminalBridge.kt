@@ -374,10 +374,28 @@ class TerminalBridge {
     private val encoding: String
 
     /** Font family from profile for terminal display */
-    val fontFamily: String?
+    var fontFamily: String?
+        private set
+
+    private val _fontFamilyFlow = MutableStateFlow<String?>(null)
+    val fontFamilyFlow: StateFlow<String?> = _fontFamilyFlow.asStateFlow()
 
     private val _fontWeightFlow = MutableStateFlow(TerminalFontWeight.NORMAL)
     val fontWeightFlow: StateFlow<Int> = _fontWeightFlow.asStateFlow()
+
+    data class TerminalColorState(
+        val foreground: Color,
+        val background: Color,
+        val colorSchemeId: UUID = EntityIds.DEFAULT_SCHEME,
+    )
+
+    private val _terminalColorsFlow = MutableStateFlow(
+        TerminalColorState(
+            foreground = Color.White,
+            background = Color.Black,
+        ),
+    )
+    val terminalColorsFlow: StateFlow<TerminalColorState> = _terminalColorsFlow.asStateFlow()
 
     /** Force size rows from profile (null = auto-size) */
     var profileForceSizeRows: Int? = null
@@ -497,6 +515,7 @@ class TerminalBridge {
         // Store encoding and font family from profile for later use
         encoding = profile.encoding
         fontFamily = profile.fontFamily
+        _fontFamilyFlow.value = profile.fontFamily
         _fontWeightFlow.value = profile.fontWeight
 
         // Store force size from profile
@@ -523,6 +542,11 @@ class TerminalBridge {
         // Get actual RGB colors for the default foreground/background indices
         val defaultFgColor = fullColorPalette[defaultFg]
         val defaultBgColor = fullColorPalette[defaultBg]
+        _terminalColorsFlow.value = TerminalColorState(
+            foreground = Color(defaultFgColor),
+            background = Color(defaultBgColor),
+            colorSchemeId = profile.colorSchemeId,
+        )
 
         // Initialize TerminalEmulator with colors from scheme
         // Note: We pass the actual RGB colors (not indices) wrapped in Color objects
@@ -752,6 +776,8 @@ class TerminalBridge {
      */
     private fun applyProfileSettings(profile: Profile) {
         _activeProfile.value = ActiveProfile(profile.id, currentProfileId)
+        fontFamily = profile.fontFamily
+        _fontFamilyFlow.value = profile.fontFamily
         _fontWeightFlow.value = profile.fontWeight
         if (inlineImagesSetting != profile.inlineImages) {
             inlineImagesSetting = profile.inlineImages
@@ -776,6 +802,11 @@ class TerminalBridge {
             val defaultBgColor = fullColorPalette[defaultBg]
             val ansiColors = fullColorPalette.sliceArray(0 until 16)
             terminalEmulator.applyColorScheme(ansiColors, defaultFgColor, defaultBgColor)
+            _terminalColorsFlow.value = TerminalColorState(
+                foreground = Color(defaultFgColor),
+                background = Color(defaultBgColor),
+                colorSchemeId = profile.colorSchemeId,
+            )
         }
 
         // Update force size from profile

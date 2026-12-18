@@ -46,8 +46,8 @@ class TerminalFontProvider(
     private val context: Context,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    private val fontCache = ConcurrentHashMap<String, Typeface>()
-    private val loadingFonts = ConcurrentHashMap<String, Boolean>()
+    private val fontCache = sharedFontCache
+    private val loadingFonts = sharedLoadingFonts
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val ioExecutor = ioDispatcher.asExecutor()
 
@@ -165,6 +165,9 @@ class TerminalFontProvider(
         if (font == TerminalFont.SYSTEM_DEFAULT) {
             return Typeface.MONOSPACE
         }
+        if (font == TerminalFont.CONSOLAS) {
+            return resolveConsolasOrMonospace(context)
+        }
         return loadFontByNameSuspend(font.googleFontName)
     }
 
@@ -178,6 +181,15 @@ class TerminalFontProvider(
             callback(Typeface.MONOSPACE)
             return
         }
+        if (font == TerminalFont.CONSOLAS) {
+            scope.launch {
+                val resolved = resolveConsolasOrMonospace(context)
+                withContext(Dispatchers.Main) {
+                    callback(resolved)
+                }
+            }
+            return
+        }
 
         loadFontByName(font.googleFontName, callback)
     }
@@ -186,6 +198,12 @@ class TerminalFontProvider(
      * Load a font from a stored value using coroutines.
      */
     suspend fun loadFontFromStoredValueSuspend(storedValue: String?): Typeface {
+        val preset = TerminalFont.fromName(storedValue)
+        if (storedValue == null || preset == TerminalFont.CONSOLAS) {
+            return withContext(ioDispatcher) {
+                resolveConsolasOrMonospace(context)
+            }
+        }
         val googleFontName = TerminalFont.getGoogleFontName(storedValue)
         if (googleFontName.isBlank()) {
             return Typeface.MONOSPACE
@@ -197,6 +215,16 @@ class TerminalFontProvider(
      * Load a font from a stored value (either preset enum name or custom:FontName).
      */
     fun loadFontFromStoredValue(storedValue: String?, callback: (Typeface) -> Unit) {
+        val preset = TerminalFont.fromName(storedValue)
+        if (storedValue == null || preset == TerminalFont.CONSOLAS) {
+            scope.launch {
+                val resolved = resolveConsolasOrMonospace(context)
+                withContext(Dispatchers.Main) {
+                    callback(resolved)
+                }
+            }
+            return
+        }
         val googleFontName = TerminalFont.getGoogleFontName(storedValue)
         if (googleFontName.isBlank()) {
             callback(Typeface.MONOSPACE)
@@ -233,6 +261,11 @@ class TerminalFontProvider(
         if (font == TerminalFont.SYSTEM_DEFAULT) {
             return fallback
         }
+        if (font == TerminalFont.CONSOLAS) {
+            return fontCache[CONSOLAS_CACHE_KEY] ?: fallback.also {
+                scope.launch { resolveConsolasOrMonospace(context) }
+            }
+        }
 
         return getTypefaceByName(font.googleFontName, fallback)
     }
@@ -253,6 +286,9 @@ class TerminalFontProvider(
     fun getCachedTypeface(font: TerminalFont): Typeface? {
         if (font == TerminalFont.SYSTEM_DEFAULT) {
             return Typeface.MONOSPACE
+        }
+        if (font == TerminalFont.CONSOLAS) {
+            return fontCache[CONSOLAS_CACHE_KEY]
         }
         return getCachedTypefaceByName(font.googleFontName)
     }
@@ -309,5 +345,65 @@ class TerminalFontProvider(
     companion object {
         private const val TAG = "TerminalFontProvider"
         private const val POLL_INTERVAL_MS = 50L
+        private const val CONSOLAS_CACHE_KEY = "__preset_consolas__"
+        private val sharedFontCache = ConcurrentHashMap<String, Typeface>()
+        private val sharedLoadingFonts = ConcurrentHashMap<String, Boolean>()
+        private val CONSOLAS_SYSTEM_PATHS = listOf(
+            "/system/fonts/consola.ttf",
+            "/system/fonts/Consolas.ttf",
+            "/system/fonts/CONSOLA.TTF",
+            "/product/fonts/consola.ttf",
+            "/product/fonts/Consolas.ttf",
+            "/vendor/fonts/consola.ttf",
+        )
+
+        /**
+         * Invalidate any cached Consolas typeface (e.g. after local font import/deletion).
+         */
+        fun invalidateConsolasCache() {
+            sharedFontCache.keys
+                .filter { it.startsWith(CONSOLAS_CACHE_KEY) }
+                .forEach { sharedFontCache.remove(it) }
+        }
+
+        /**
+         * Resolve Consolas from locally imported fonts or device system font directories,
+         * falling back cleanly to [Typeface.MONOSPACE] when unavailable on the device.
+         */
+        fun resolveConsolasOrMonospace(context: Context): Typeface {
+            val key = "$CONSOLAS_CACHE_KEY:${context.filesDir?.absolutePath.orEmpty()}"
+            sharedFontCache[key]?.let { return it }
+
+            val localProvider = LocalFontProvider(context)
+            val localMatch = localProvider.getImportedFonts()
+                .firstOrNull { (display, file) ->
+                    display.equals("consolas", ignoreCase = true) ||
+                        file.startsWith("consola", ignoreCase = true)
+                }?.second
+            if (localMatch != null) {
+                localProvider.loadFont(localMatch)?.let { loaded ->
+                    sharedFontCache[key] = loaded
+                    return loaded
+                }
+            }
+
+            for (path in CONSOLAS_SYSTEM_PATHS) {
+                val file = java.io.File(path)
+                if (file.isFile && file.canRead()) {
+                    try {
+                        val loaded = Typeface.createFromFile(file)
+                        if (loaded != null) {
+                            sharedFontCache[key] = loaded
+                            return loaded
+                        }
+                    } catch (e: RuntimeException) {
+                        Timber.w(e, "Failed to load system Consolas at $path")
+                    }
+                }
+            }
+
+            sharedFontCache[key] = Typeface.MONOSPACE
+            return Typeface.MONOSPACE
+        }
     }
 }

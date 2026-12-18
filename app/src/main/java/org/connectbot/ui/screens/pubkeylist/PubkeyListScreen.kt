@@ -22,6 +22,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -57,13 +59,14 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.FloatingActionButtonMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleFloatingActionButton
@@ -482,263 +485,18 @@ private fun PubkeyListItem(
     var exportPassphraseCallback by remember { mutableStateOf<((String) -> Unit)?>(null) }
 
     Column(modifier = modifier) {
-        ListItem(
-            supportingContent = {
-                Text(
-                    if (pubkey.isPiv) {
-                        stringResource(
-                            R.string.pubkey_piv_type,
-                            item.typeLabel,
-                            pubkey.pivSlot?.toString(16)?.uppercase().orEmpty(),
-                        )
-                    } else {
-                        stringResource(R.string.pubkey_type_label, pubkey.type)
-                    },
-                )
-            },
-            leadingContent = {
-                val icon = when {
-                    pubkey.isFido2 -> Icons.Outlined.Lock
-                    pubkey.isPiv -> Icons.Outlined.Lock
-                    pubkey.isBiometric -> Icons.Outlined.Fingerprint
-                    pubkey.encrypted -> Icons.Outlined.Lock
-                    else -> Icons.Outlined.LockOpen
-                }
-
-                val iconModifier = when {
-                    isLoaded ->
-                        Modifier
-                            .padding(2.dp)
-                            .border(
-                                width = 2.dp, // Border thickness
-                                color = Color.Green, // Border color
-                                shape = CircleShape, // Makes the border a circle
-                            )
-                            .clip(CircleShape)
-                            .padding(4.dp)
-
-                    else -> Modifier.padding(2.dp).clip(CircleShape).padding(4.dp)
-                }
-
-                Box(
-                    modifier = iconModifier,
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = when {
-                            pubkey.isFido2 -> stringResource(R.string.pubkey_fido2_description)
-                            pubkey.isPiv -> stringResource(R.string.pubkey_piv_hardware)
-                            pubkey.isBiometric -> stringResource(R.string.pubkey_biometric_description_icon)
-                            pubkey.encrypted -> stringResource(R.string.pubkey_encrypted_description)
-                            else -> stringResource(R.string.pubkey_not_encrypted_description)
-                        },
-                    )
-                }
-            },
-            trailingContent = {
-                Box {
-                    IconButton(
-                        onClick = { showMenu = true },
-                        modifier = Modifier.testTag(PubkeyListTestTags.itemMenuButton(pubkey.id)),
-                    ) {
-                        Icon(Icons.Default.MoreVert, stringResource(R.string.button_more_options))
-                    }
-                    DropdownMenu(
-                        expanded = showMenu,
-                        onDismissRequest = { showMenu = false },
-                    ) {
-                        // Edit key
-                        DropdownMenuItem(
-                            text = {
-                                Text(stringResource(R.string.list_pubkey_edit))
-                            },
-                            onClick = {
-                                showMenu = false
-                                onEdit()
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Default.Edit, null)
-                            },
-                        )
-
-                        // Copy public key
-                        val isImported = pubkey.type == "IMPORTED"
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.pubkey_copy_public)) },
-                            onClick = {
-                                showMenu = false
-                                onCopyPublicKey()
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Default.ContentCopy, null)
-                            },
-                            enabled = !isImported,
-                        )
-
-                        // Export public key to file
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.pubkey_export_public)) },
-                            onClick = {
-                                showMenu = false
-                                onExportPublicKey()
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Default.FileDownload, null)
-                            },
-                            enabled = !isImported,
-                        )
-
-                        // Copy private key in OpenSSH format (not available for Keystore keys)
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    stringResource(
-                                        if (isImported) {
-                                            R.string.pubkey_copy_private
-                                        } else {
-                                            R.string.pubkey_copy_private_openssh
-                                        },
-                                    ),
-                                )
-                            },
-                            onClick = {
-                                showMenu = false
-                                onCopyPrivateKeyOpenSSH { _, callback ->
-                                    passwordCallback = callback
-                                    showPasswordDialog = true
-                                }
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Default.ContentCopy, null)
-                            },
-                            enabled = item.canExportPrivateKey,
-                        )
-
-                        // Copy private key in PEM format (for non-imported keys)
-                        if (!isImported) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.pubkey_copy_private_pem)) },
-                                onClick = {
-                                    showMenu = false
-                                    onCopyPrivateKeyPem { _, callback ->
-                                        passwordCallback = callback
-                                        showPasswordDialog = true
-                                    }
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.ContentCopy, null)
-                                },
-                                enabled = item.canExportPrivateKey,
-                            )
-                        }
-
-                        // Copy private key encrypted (for non-imported keys)
-                        if (!isImported) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.pubkey_copy_private_encrypted)) },
-                                onClick = {
-                                    showMenu = false
-                                    onCopyEncryptedPrivateKey(
-                                        { _, callback ->
-                                            passwordCallback = callback
-                                            showPasswordDialog = true
-                                        },
-                                        { _, callback ->
-                                            exportPassphraseCallback = callback
-                                            showExportPassphraseDialog = true
-                                        },
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Lock, null)
-                                },
-                                enabled = item.canExportPrivateKey,
-                            )
-                        }
-
-                        // Export private key to file in OpenSSH format
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    stringResource(
-                                        if (isImported) {
-                                            R.string.pubkey_export_private
-                                        } else {
-                                            R.string.pubkey_export_private_openssh
-                                        },
-                                    ),
-                                )
-                            },
-                            onClick = {
-                                showMenu = false
-                                onExportPrivateKeyOpenSSH { _, callback ->
-                                    passwordCallback = callback
-                                    showPasswordDialog = true
-                                }
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Default.FileDownload, null)
-                            },
-                            enabled = item.canExportPrivateKey,
-                        )
-
-                        // Export private key to file in PEM format (for non-imported keys)
-                        if (!isImported) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.pubkey_export_private_pem)) },
-                                onClick = {
-                                    showMenu = false
-                                    onExportPrivateKeyPem { _, callback ->
-                                        passwordCallback = callback
-                                        showPasswordDialog = true
-                                    }
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.FileDownload, null)
-                                },
-                                enabled = item.canExportPrivateKey,
-                            )
-                        }
-
-                        // Export private key to file with encryption (for non-imported keys)
-                        if (!isImported) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.pubkey_export_private_encrypted)) },
-                                onClick = {
-                                    showMenu = false
-                                    onExportEncryptedPrivateKey(
-                                        { _, callback ->
-                                            passwordCallback = callback
-                                            showPasswordDialog = true
-                                        },
-                                        { _, callback ->
-                                            exportPassphraseCallback = callback
-                                            showExportPassphraseDialog = true
-                                        },
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Lock, null)
-                                },
-                                enabled = item.canExportPrivateKey,
-                            )
-                        }
-
-                        // Delete
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.pubkey_delete)) },
-                            onClick = {
-                                showMenu = false
-                                showDeleteDialog = true
-                            },
-                            leadingIcon = {
-                                Icon(Icons.Default.Delete, null)
-                            },
-                        )
-                    }
-                }
-            },
-            modifier = if (!item.canToggleLoaded) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(
+                width = 1.dp,
+                color = if (isLoaded) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                },
+            ),
+            modifier = (if (!item.canToggleLoaded) {
                 Modifier
             } else {
                 Modifier.clickable {
@@ -748,14 +506,273 @@ private fun PubkeyListItem(
                         showPasswordDialog = true
                     }
                 }
-            }.testTag(PubkeyListTestTags.itemRow(pubkey.id)),
+            }).fillMaxWidth().testTag(PubkeyListTestTags.itemRow(pubkey.id)),
         ) {
-            Text(
-                text = pubkey.nickname,
-                fontWeight = FontWeight.Bold,
-            )
+            ListItem(
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                supportingContent = {
+                    Text(
+                        if (pubkey.isPiv) {
+                            stringResource(
+                                R.string.pubkey_piv_type,
+                                item.typeLabel,
+                                pubkey.pivSlot?.toString(16)?.uppercase().orEmpty(),
+                            )
+                        } else {
+                            stringResource(R.string.pubkey_type_label, pubkey.type)
+                        },
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                leadingContent = {
+                    val icon = when {
+                        pubkey.isFido2 -> Icons.Outlined.Lock
+                        pubkey.isPiv -> Icons.Outlined.Lock
+                        pubkey.isBiometric -> Icons.Outlined.Fingerprint
+                        pubkey.encrypted -> Icons.Outlined.Lock
+                        else -> Icons.Outlined.LockOpen
+                    }
+
+                    val iconModifier = when {
+                        isLoaded ->
+                            Modifier
+                                .padding(2.dp)
+                                .border(
+                                    width = 2.dp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    shape = CircleShape,
+                                )
+                                .clip(CircleShape)
+                                .padding(4.dp)
+
+                        else -> Modifier.padding(2.dp).clip(CircleShape).padding(4.dp)
+                    }
+
+                    Box(
+                        modifier = iconModifier,
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = when {
+                                pubkey.isFido2 -> stringResource(R.string.pubkey_fido2_description)
+                                pubkey.isPiv -> stringResource(R.string.pubkey_piv_hardware)
+                                pubkey.isBiometric -> stringResource(R.string.pubkey_biometric_description_icon)
+                                pubkey.encrypted -> stringResource(R.string.pubkey_encrypted_description)
+                                else -> stringResource(R.string.pubkey_not_encrypted_description)
+                            },
+                        )
+                    }
+                },
+                trailingContent = {
+                    Box {
+                        IconButton(
+                            onClick = { showMenu = true },
+                            modifier = Modifier.testTag(PubkeyListTestTags.itemMenuButton(pubkey.id)),
+                        ) {
+                            Icon(Icons.Default.MoreVert, stringResource(R.string.button_more_options))
+                        }
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false },
+                        ) {
+                            // Edit key
+                            DropdownMenuItem(
+                                text = {
+                                    Text(stringResource(R.string.list_pubkey_edit))
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    onEdit()
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Edit, null)
+                                },
+                            )
+
+                            // Copy public key
+                            val isImported = pubkey.type == "IMPORTED"
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.pubkey_copy_public)) },
+                                onClick = {
+                                    showMenu = false
+                                    onCopyPublicKey()
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.ContentCopy, null)
+                                },
+                                enabled = !isImported,
+                            )
+
+                            // Export public key to file
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.pubkey_export_public)) },
+                                onClick = {
+                                    showMenu = false
+                                    onExportPublicKey()
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.FileDownload, null)
+                                },
+                                enabled = !isImported,
+                            )
+
+                            // Copy private key in OpenSSH format (not available for Keystore keys)
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            if (isImported) {
+                                                R.string.pubkey_copy_private
+                                            } else {
+                                                R.string.pubkey_copy_private_openssh
+                                            },
+                                        ),
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    onCopyPrivateKeyOpenSSH { _, callback ->
+                                        passwordCallback = callback
+                                        showPasswordDialog = true
+                                    }
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.ContentCopy, null)
+                                },
+                                enabled = item.canExportPrivateKey,
+                            )
+
+                            // Copy private key in PEM format (for non-imported keys)
+                            if (!isImported) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.pubkey_copy_private_pem)) },
+                                    onClick = {
+                                        showMenu = false
+                                        onCopyPrivateKeyPem { _, callback ->
+                                            passwordCallback = callback
+                                            showPasswordDialog = true
+                                        }
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.ContentCopy, null)
+                                    },
+                                    enabled = item.canExportPrivateKey,
+                                )
+                            }
+
+                            // Copy private key encrypted (for non-imported keys)
+                            if (!isImported) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.pubkey_copy_private_encrypted)) },
+                                    onClick = {
+                                        showMenu = false
+                                        onCopyEncryptedPrivateKey(
+                                            { _, callback ->
+                                                passwordCallback = callback
+                                                showPasswordDialog = true
+                                            },
+                                            { _, callback ->
+                                                exportPassphraseCallback = callback
+                                                showExportPassphraseDialog = true
+                                            },
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Lock, null)
+                                    },
+                                    enabled = item.canExportPrivateKey,
+                                )
+                            }
+
+                            // Export private key to file in OpenSSH format
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            if (isImported) {
+                                                R.string.pubkey_export_private
+                                            } else {
+                                                R.string.pubkey_export_private_openssh
+                                            },
+                                        ),
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    onExportPrivateKeyOpenSSH { _, callback ->
+                                        passwordCallback = callback
+                                        showPasswordDialog = true
+                                    }
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.FileDownload, null)
+                                },
+                                enabled = item.canExportPrivateKey,
+                            )
+
+                            // Export private key to file in PEM format (for non-imported keys)
+                            if (!isImported) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.pubkey_export_private_pem)) },
+                                    onClick = {
+                                        showMenu = false
+                                        onExportPrivateKeyPem { _, callback ->
+                                            passwordCallback = callback
+                                            showPasswordDialog = true
+                                        }
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.FileDownload, null)
+                                    },
+                                    enabled = item.canExportPrivateKey,
+                                )
+                            }
+
+                            // Export private key to file with encryption (for non-imported keys)
+                            if (!isImported) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.pubkey_export_private_encrypted)) },
+                                    onClick = {
+                                        showMenu = false
+                                        onExportEncryptedPrivateKey(
+                                            { _, callback ->
+                                                passwordCallback = callback
+                                                showPasswordDialog = true
+                                            },
+                                            { _, callback ->
+                                                exportPassphraseCallback = callback
+                                                showExportPassphraseDialog = true
+                                            },
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Lock, null)
+                                    },
+                                    enabled = item.canExportPrivateKey,
+                                )
+                            }
+
+                            // Delete
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.pubkey_delete)) },
+                                onClick = {
+                                    showMenu = false
+                                    showDeleteDialog = true
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Default.Delete, null)
+                                },
+                            )
+                        }
+                    }
+                },
+            ) {
+                Text(
+                    text = pubkey.nickname,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
-        HorizontalDivider()
 
         // Password dialog for unlocking key
         if (showPasswordDialog && passwordCallback != null) {

@@ -48,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.connectbot.R
 
@@ -107,13 +108,15 @@ internal fun <T> SearchableListScaffold(
 
                 items.isEmpty() -> {
                     Column(
+                        modifier = Modifier.padding(horizontal = 32.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
                             text = emptyMessage,
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
                         )
                         emptyAction()
                     }
@@ -122,7 +125,12 @@ internal fun <T> SearchableListScaffold(
                 visibleItems.isEmpty() -> {
                     Text(
                         text = stringResource(R.string.settings_search_no_matches),
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .padding(horizontal = 32.dp)
+                            .semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
 

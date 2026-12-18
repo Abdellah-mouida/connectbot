@@ -19,6 +19,8 @@ package org.connectbot.ui.components
 
 import android.content.ClipData
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -82,6 +84,8 @@ import org.connectbot.R
 import org.connectbot.piv.YubiKeyPiv
 import org.connectbot.service.PromptRequest
 import org.connectbot.service.PromptResponse
+import org.connectbot.ui.theme.motionTween
+import org.connectbot.ui.theme.rememberReducedMotion
 import org.connectbot.ui.theme.terminal
 
 /**
@@ -107,10 +111,19 @@ fun InlinePrompt(
         wasVisible = promptRequest != null
     }
 
+    val reducedMotion = rememberReducedMotion()
     AnimatedVisibility(
         visible = promptRequest != null,
-        enter = slideInVertically(initialOffsetY = { it }),
-        exit = slideOutVertically(targetOffsetY = { it }),
+        enter = if (reducedMotion) {
+            fadeIn(motionTween(reducedMotion = true))
+        } else {
+            slideInVertically(animationSpec = motionTween(200)) { it } + fadeIn(motionTween(160))
+        },
+        exit = if (reducedMotion) {
+            fadeOut(motionTween(reducedMotion = true))
+        } else {
+            slideOutVertically(animationSpec = motionTween(160)) { it } + fadeOut(motionTween(120))
+        },
         modifier = modifier,
     ) {
         when (promptRequest) {

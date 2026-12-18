@@ -17,6 +17,11 @@
 
 package org.connectbot.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -31,6 +36,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import org.connectbot.ui.theme.motionTween
+import org.connectbot.ui.theme.rememberReducedMotion
 
 @Composable
 fun SaveEditorFab(
@@ -40,26 +47,40 @@ fun SaveEditorFab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (!visible) return
-
+    val reducedMotion = rememberReducedMotion()
     val description = contentDescription
-    FloatingActionButton(
-        onClick = { if (!isSaving) onClick() },
-        modifier = modifier.semantics {
-            liveRegion = LiveRegionMode.Polite
-            this.contentDescription = description
-        },
-        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-    ) {
-        if (isSaving) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(24.dp),
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                strokeWidth = 2.dp,
-            )
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = if (reducedMotion) {
+            fadeIn(motionTween(reducedMotion = true))
         } else {
-            Icon(Icons.Default.Check, contentDescription = null)
+            fadeIn(motionTween(160)) + scaleIn(motionTween(180), initialScale = 0.88f)
+        },
+        exit = if (reducedMotion) {
+            fadeOut(motionTween(reducedMotion = true))
+        } else {
+            fadeOut(motionTween(140)) + scaleOut(motionTween(140), targetScale = 0.88f)
+        },
+    ) {
+        FloatingActionButton(
+            onClick = { if (!isSaving) onClick() },
+            modifier = modifier.semantics {
+                liveRegion = LiveRegionMode.Polite
+                this.contentDescription = description
+            },
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        ) {
+            if (isSaving) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                Icon(Icons.Default.Check, contentDescription = null)
+            }
         }
     }
 }

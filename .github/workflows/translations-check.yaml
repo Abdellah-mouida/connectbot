@@ -9,7 +9,7 @@ on:
 jobs:
   check:
     name: Verify machine_translated flag
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     if: github.actor != 'kruton'
     permissions:
       contents: read

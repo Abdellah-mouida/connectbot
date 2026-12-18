@@ -30,7 +30,7 @@ import java.util.concurrent.ConcurrentHashMap
  * Fonts are copied to app's internal storage and cached.
  */
 class LocalFontProvider(private val context: Context) {
-    private val fontCache = ConcurrentHashMap<String, Typeface>()
+    private val fontCache = sharedFontCache
     private val fontsDir = File(context.filesDir, FONTS_DIR)
 
     init {
@@ -38,6 +38,8 @@ class LocalFontProvider(private val context: Context) {
             fontsDir.mkdirs()
         }
     }
+
+    private fun cacheKey(fileName: String): String = "${fontsDir.absolutePath}/$fileName"
 
     /**
      * Import a font from a URI (e.g., from a file picker).
@@ -60,7 +62,8 @@ class LocalFontProvider(private val context: Context) {
         // Validate the font can be loaded
         val typeface = Typeface.createFromFile(destFile)
         if (typeface != null) {
-            fontCache[fileName] = typeface
+            fontCache[cacheKey(fileName)] = typeface
+            TerminalFontProvider.invalidateConsolasCache()
             Timber.d("Imported font: $displayName -> $fileName")
             fileName
         } else {
@@ -77,8 +80,9 @@ class LocalFontProvider(private val context: Context) {
      * Load a font from internal storage by filename.
      */
     fun loadFont(fileName: String): Typeface? {
+        val key = cacheKey(fileName)
         // Check cache first
-        fontCache[fileName]?.let { return it }
+        fontCache[key]?.let { return it }
 
         val fontFile = File(fontsDir, fileName)
         if (!fontFile.exists()) {
@@ -89,7 +93,7 @@ class LocalFontProvider(private val context: Context) {
         return try {
             val typeface = Typeface.createFromFile(fontFile)
             if (typeface != null) {
-                fontCache[fileName] = typeface
+                fontCache[key] = typeface
             }
             typeface
         } catch (e: Exception) {
@@ -111,7 +115,8 @@ class LocalFontProvider(private val context: Context) {
      * Delete a local font.
      */
     fun deleteFont(fileName: String): Boolean {
-        fontCache.remove(fileName)
+        fontCache.remove(cacheKey(fileName))
+        TerminalFontProvider.invalidateConsolasCache()
         val fontFile = File(fontsDir, fileName)
         return if (fontFile.exists()) {
             fontFile.delete()
@@ -154,6 +159,7 @@ class LocalFontProvider(private val context: Context) {
 
     companion object {
         private const val FONTS_DIR = "fonts"
+        private val sharedFontCache = ConcurrentHashMap<String, Typeface>()
 
         /**
          * Prefix used to identify local font names in storage.

@@ -106,4 +106,5 @@ object PreferenceConstants {
 
     /* Theme */
     const val THEME_MODE: String = "themeMode"
+    const val THEME_ACCENT: String = "themeAccent"
 }

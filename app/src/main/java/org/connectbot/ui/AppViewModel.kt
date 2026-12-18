@@ -38,6 +38,7 @@ import org.connectbot.di.CoroutineDispatchers
 import org.connectbot.service.TerminalManager
 import org.connectbot.util.NotificationPermissionHelper
 import org.connectbot.util.PreferenceConstants
+import org.connectbot.util.ThemeAccent
 import org.connectbot.util.ThemeMode
 import timber.log.Timber
 import javax.inject.Inject
@@ -90,9 +91,15 @@ class AppViewModel @Inject constructor(
     private val _themeMode = MutableStateFlow(currentThemeMode())
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
+    private fun currentThemeAccent() = ThemeAccent.fromString(prefs.getString(PreferenceConstants.THEME_ACCENT, null))
+
+    private val _themeAccent = MutableStateFlow(currentThemeAccent())
+    val themeAccent: StateFlow<ThemeAccent> = _themeAccent.asStateFlow()
+
     private val themePrefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == PreferenceConstants.THEME_MODE) {
-            _themeMode.value = currentThemeMode()
+        when (key) {
+            PreferenceConstants.THEME_MODE -> _themeMode.value = currentThemeMode()
+            PreferenceConstants.THEME_ACCENT -> _themeAccent.value = currentThemeAccent()
         }
     }
 

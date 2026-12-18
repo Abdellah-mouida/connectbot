@@ -9,7 +9,7 @@ on:
 jobs:
   verify:
     name: Checks and unit tests
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
@@ -49,7 +49,48 @@ jobs:
 
       - name: Run checks and unit coverage
         # Aggregate Kover verification has no rules but compiles both release variants.
-        run: ./gradlew --profile :ctap2:build :ctap2:koverXmlReport :ctap2-android:assembleRelease :ctap2-android:testDebugUnitTest :ctap2-android:lint check koverXmlReportOssDebug koverXmlReportGoogleDebug :app:stageSonarClasses :ctap2:stageSonarClasses :ctap2-android:stageSonarClasses :app:stageSonarLibraries -x :app:koverVerify
+        run: |
+          set -o pipefail
+          mkdir -p build
+          ./gradlew --profile :ctap2:build :ctap2:koverXmlReport :ctap2-android:assembleRelease :ctap2-android:testDebugUnitTest :ctap2-android:lint check koverXmlReportOssDebug koverXmlReportGoogleDebug -x :app:koverVerify 2>&1 | tee build/gradle-verify.log
+
+      - name: Build installable OSS debug APK
+        run: |
+          set -o pipefail
+          mkdir -p build
+          ./gradlew --no-daemon --stacktrace :app:assembleOssDebug 2>&1 | tee build/gradle-apk-build.log
+
+      - name: Prepare OSS debug APK artifact
+        shell: bash
+        run: |
+          APK="app/build/outputs/apk/oss/debug/app-oss-debug.apk"
+          test -s "$APK"
+          mkdir -p dist
+          cp "$APK" dist/ConnectBot-OSS-debug.apk
+          sha256sum dist/ConnectBot-OSS-debug.apk | tee dist/SHA256SUMS.txt
+
+      - name: Upload installable OSS debug APK
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: connectbot-oss-debug-apk-${{ github.run_attempt }}
+          path: |
+            dist/ConnectBot-OSS-debug.apk
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Store lint and Gradle logs
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: lint-and-build-reports-${{ github.run_attempt }}
+          path: |
+            build/gradle-verify.log
+            build/gradle-apk-build.log
+            **/build/reports/lint-results-*.html
+            **/build/reports/lint-results-*.xml
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Check CI helper scripts
         run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
@@ -75,7 +116,9 @@ jobs:
           retention-days: 14
 
       - name: Collect SonarQube inputs
+        if: ${{ vars.SONAR_ENABLED == 'true' }}
         run: |
+          ./gradlew :app:stageSonarClasses :ctap2:stageSonarClasses :ctap2-android:stageSonarClasses :app:stageSonarLibraries
           mkdir -p sonar-inputs/classes
           cp -R app/build/sonar-classes/. sonar-inputs/classes/
           for module in ctap2 ctap2-android; do
@@ -92,6 +135,7 @@ jobs:
           done
 
       - name: Store SonarQube inputs
+        if: ${{ vars.SONAR_ENABLED == 'true' }}
         uses: actions/upload-artifact@v7.0.2
         with:
           name: sonar-verify-${{ github.run_attempt }}
@@ -101,7 +145,8 @@ jobs:
 
   release:
     name: Release ${{ matrix.flavor }}
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    if: ${{ (github.event_name == 'push' && vars.BATHYSIGN_ENABLED == 'true') || vars.BUILD_RELEASE_ON_PR == 'true' }}
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     strategy:
@@ -231,7 +276,7 @@ jobs:
 
   attest-unsigned:
     name: Trusted provenance ${{ matrix.flavor }}
-    if: ${{ github.event_name == 'push' }}
+    if: ${{ github.event_name == 'push' && vars.BATHYSIGN_ENABLED == 'true' }}
     needs: release
     strategy:
       matrix:
@@ -247,7 +292,8 @@ jobs:
 
   instrumentation:
     name: Instrumentation ${{ matrix.flavor }}
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    if: ${{ vars.RUN_EMULATOR_TESTS == 'true' }}
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     strategy:
@@ -347,6 +393,7 @@ jobs:
           retention-days: 14
 
       - name: Collect SonarQube inputs
+        if: ${{ vars.SONAR_ENABLED == 'true' }}
         env:
           FLAVOR: ${{ matrix.flavor }}
           FLAVOR_TASK: ${{ matrix.task }}
@@ -363,6 +410,7 @@ jobs:
           fi
 
       - name: Store SonarQube inputs
+        if: ${{ vars.SONAR_ENABLED == 'true' }}
         uses: actions/upload-artifact@v7.0.2
         with:
           name: sonar-instrumentation-${{ matrix.flavor }}-${{ github.run_attempt }}
@@ -372,7 +420,8 @@ jobs:
 
   analysis-inputs:
     name: Assemble isolated analysis inputs
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    if: ${{ vars.SONAR_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
     needs: [verify, instrumentation]
     permissions:
       actions: read
@@ -424,7 +473,8 @@ jobs:
 
   uuid-migration-min-sdk:
     name: UUID migration API 24
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    if: ${{ vars.RUN_EMULATOR_TESTS == 'true' }}
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:

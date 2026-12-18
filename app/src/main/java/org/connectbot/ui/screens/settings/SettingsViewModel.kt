@@ -63,6 +63,7 @@ import org.connectbot.util.LanguagePackManager
 import org.connectbot.util.LocalFontProvider
 import org.connectbot.util.PreferenceConstants
 import org.connectbot.util.TerminalFontProvider
+import org.connectbot.util.ThemeAccent
 import org.connectbot.util.ThemeMode
 import org.connectbot.util.isNotificationPermissionGranted
 import org.connectbot.util.readGlobalCryptoPolicy
@@ -117,6 +118,7 @@ data class SettingsUiState(
     val fontImportError: String? = null,
     val fontDownloadInProgress: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val themeAccent: ThemeAccent = ThemeAccent.DYNAMIC,
     val language: String = "",
     val languageDownloadStates: Map<String, LanguageDownloadState> = emptyMap(),
     val installedLanguages: Set<String> = emptySet(),
@@ -263,6 +265,7 @@ class SettingsViewModel @Inject constructor(
             customTerminalTypes = customTerminalTypes,
             localFonts = localFonts,
             themeMode = ThemeMode.fromString(prefs.getString(PreferenceConstants.THEME_MODE, null)),
+            themeAccent = ThemeAccent.fromString(prefs.getString(PreferenceConstants.THEME_ACCENT, null)),
             language = currentLanguage,
             defaultProfileId = EntityIds.parse(prefs.getString("defaultProfileId", null)),
         )
@@ -470,6 +473,10 @@ class SettingsViewModel @Inject constructor(
 
     fun updateThemeMode(mode: ThemeMode) {
         updateStringPref(PreferenceConstants.THEME_MODE, mode.name) { copy(themeMode = mode) }
+    }
+
+    fun updateThemeAccent(accent: ThemeAccent) {
+        updateStringPref(PreferenceConstants.THEME_ACCENT, accent.name) { copy(themeAccent = accent) }
     }
 
     fun updateLanguage(languageTag: String) {

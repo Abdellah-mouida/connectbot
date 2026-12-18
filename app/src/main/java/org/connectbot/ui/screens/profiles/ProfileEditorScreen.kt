@@ -328,7 +328,10 @@ private fun FontFamilySelector(
             displayName to font.name
         }
     } else {
-        listOf(getLocalizedFontDisplayName(TerminalFont.SYSTEM_DEFAULT.name) to TerminalFont.SYSTEM_DEFAULT.name)
+        listOf(
+            getLocalizedFontDisplayName(TerminalFont.CONSOLAS.name) to TerminalFont.CONSOLAS.name,
+            getLocalizedFontDisplayName(TerminalFont.SYSTEM_DEFAULT.name) to TerminalFont.SYSTEM_DEFAULT.name,
+        )
     }
     val customOptions = if (BuildConfig.HAS_DOWNLOADABLE_FONTS) {
         customFonts.map { it to TerminalFont.createCustomFontValue(it) }

@@ -26,7 +26,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import kotlin.coroutines.resume
 
@@ -72,7 +74,10 @@ fun rememberTerminalFontState(
                 }
             }
         }
-        state = if (loadedTypeface == Typeface.MONOSPACE && font != TerminalFont.SYSTEM_DEFAULT) {
+        state = if (loadedTypeface == Typeface.MONOSPACE &&
+            font != TerminalFont.SYSTEM_DEFAULT &&
+            font != TerminalFont.CONSOLAS
+        ) {
             FontLoadingState.Error(fallback, "Failed to load font")
         } else {
             FontLoadingState.Loaded(loadedTypeface)
@@ -158,6 +163,17 @@ fun rememberTerminalTypefaceResultFromStoredValue(
             return@LaunchedEffect
         }
 
+        // Preferred default / Consolas: resolve local or device Consolas, falling back cleanly to MONOSPACE
+        val preset = TerminalFont.fromName(storedValue)
+        if (storedValue == null || preset == TerminalFont.CONSOLAS) {
+            typeface = withContext(Dispatchers.IO) {
+                TerminalFontProvider.resolveConsolasOrMonospace(context)
+            }
+            isLoading = false
+            loadFailed = false
+            return@LaunchedEffect
+        }
+
         // Handle Google Fonts (preset or custom)
         val googleFontName = TerminalFont.getGoogleFontName(storedValue)
         Timber.d("Google font name resolved: '$googleFontName'")
@@ -165,10 +181,8 @@ fun rememberTerminalTypefaceResultFromStoredValue(
             Timber.d("Google font name is blank, using fallback")
             typeface = fallback
             isLoading = false
-            // Not a failure if it's SYSTEM_DEFAULT
-            loadFailed = storedValue != null &&
-                storedValue != TerminalFont.SYSTEM_DEFAULT.name &&
-                storedValue != TerminalFont.SYSTEM_DEFAULT.displayName
+            // Not a failure if it's SYSTEM_DEFAULT or CONSOLAS
+            loadFailed = preset != TerminalFont.SYSTEM_DEFAULT && preset != TerminalFont.CONSOLAS
             return@LaunchedEffect
         }
 

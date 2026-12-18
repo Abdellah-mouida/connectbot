@@ -30,6 +30,7 @@ import org.connectbot.ui.navigation.ConnectBotNavHost
 import org.connectbot.ui.navigation.NavDestinations
 import org.connectbot.ui.theme.ConnectBotTheme
 import org.connectbot.util.IconStyle
+import org.connectbot.util.ThemeAccent
 import org.connectbot.util.ThemeMode
 
 val LocalTerminalManager = compositionLocalOf<TerminalManager?> {
@@ -44,13 +45,14 @@ fun ConnectBotApp(
     authRequired: Boolean,
     isAuthenticated: Boolean,
     themeMode: ThemeMode,
+    themeAccent: ThemeAccent = ThemeAccent.DYNAMIC,
     onAuthenticationSuccess: () -> Unit,
     onRetryMigration: () -> Unit,
     onSelectShortcut: (Host, String?, IconStyle) -> Unit,
     onNavigateToConsole: (Host) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    ConnectBotTheme(themeMode = themeMode) {
+    ConnectBotTheme(themeMode = themeMode, themeAccent = themeAccent) {
         when (appUiState) {
             is AppUiState.Loading -> {
                 LoadingScreen(modifier = modifier)

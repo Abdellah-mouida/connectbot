@@ -21,6 +21,9 @@ enum class ThemeMode {
     SYSTEM,
     LIGHT,
     DARK,
+    AMOLED,
+    MIDNIGHT,
+    NORD,
     ;
 
     companion object {

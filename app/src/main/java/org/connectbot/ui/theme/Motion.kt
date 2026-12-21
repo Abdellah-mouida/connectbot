@@ -18,9 +18,9 @@
 package org.connectbot.ui.theme
 
 import android.provider.Settings
-import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -52,7 +52,7 @@ fun <T> motionTween(
     durationMillis: Int = 200,
     reducedMotion: Boolean = false,
     easing: Easing = FastOutSlowInEasing,
-): AnimationSpec<T> = if (reducedMotion) {
+): FiniteAnimationSpec<T> = if (reducedMotion) {
     snap()
 } else {
     tween(durationMillis = durationMillis, easing = easing)

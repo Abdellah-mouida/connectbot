@@ -1825,7 +1825,6 @@ internal fun SessionPickerDialog(
             ) {
                 items(
                     count = bridges.size,
-                    key = { index -> bridges[index].host.id },
                 ) { index ->
                     val bridge = bridges[index]
                     val isCurrent = index == currentBridgeIndex

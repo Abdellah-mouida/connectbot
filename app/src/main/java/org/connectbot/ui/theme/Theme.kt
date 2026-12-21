@@ -429,10 +429,15 @@ internal fun resolveColorScheme(
     val useDynamic = themeAccent == ThemeAccent.DYNAMIC && (dynamicDark != null && dynamicLight != null)
     val baseScheme = when (themeMode) {
         ThemeMode.AMOLED -> amoledScheme
+
         ThemeMode.MIDNIGHT -> midnightScheme
+
         ThemeMode.NORD -> nordScheme
+
         ThemeMode.LIGHT -> if (useDynamic) dynamicLight else lightScheme
+
         ThemeMode.DARK -> if (useDynamic) dynamicDark else darkScheme
+
         ThemeMode.SYSTEM -> if (useDynamic) {
             if (darkTheme) dynamicDark else dynamicLight
         } else {

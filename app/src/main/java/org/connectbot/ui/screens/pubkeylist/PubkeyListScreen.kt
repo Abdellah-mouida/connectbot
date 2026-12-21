@@ -496,17 +496,19 @@ private fun PubkeyListItem(
                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
                 },
             ),
-            modifier = (if (!item.canToggleLoaded) {
-                Modifier
-            } else {
-                Modifier.clickable {
-                    onClick { _, callback ->
-                        // Show password dialog if needed
-                        passwordCallback = callback
-                        showPasswordDialog = true
+            modifier = (
+                if (!item.canToggleLoaded) {
+                    Modifier
+                } else {
+                    Modifier.clickable {
+                        onClick { _, callback ->
+                            // Show password dialog if needed
+                            passwordCallback = callback
+                            showPasswordDialog = true
+                        }
                     }
                 }
-            }).fillMaxWidth().testTag(PubkeyListTestTags.itemRow(pubkey.id)),
+                ).fillMaxWidth().testTag(PubkeyListTestTags.itemRow(pubkey.id)),
         ) {
             ListItem(
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),

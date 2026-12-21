@@ -1050,7 +1050,7 @@ fun ConsoleScreen(
         onReleaseResizeSuspension = { resizeSuspended = false },
         onRequestTerminalFocus = { termFocusRequester.requestFocus() },
         onDismissSoftwareKeyboard = { showSoftwareKeyboard = false },
-        onImeVisibleChange = { imeVisible = it },
+        onImeVisibilityChange = { imeVisible = it },
     )
 
     // Show the software keyboard after a hardware key dialog closes, unless a physical keyboard is connected
@@ -1922,7 +1922,7 @@ private fun ImeVisibilityTracker(
     onReleaseResizeSuspension: () -> Unit,
     onRequestTerminalFocus: () -> Unit,
     onDismissSoftwareKeyboard: () -> Unit,
-    onImeVisibleChange: (Boolean) -> Unit,
+    onImeVisibilityChange: (Boolean) -> Unit,
 ) {
     val imeInsets = WindowInsets.ime
     val density = LocalDensity.current
@@ -1935,7 +1935,7 @@ private fun ImeVisibilityTracker(
     val latestOnReleaseResizeSuspension by rememberUpdatedState(onReleaseResizeSuspension)
     val latestOnRequestTerminalFocus by rememberUpdatedState(onRequestTerminalFocus)
     val latestOnDismissSoftwareKeyboard by rememberUpdatedState(onDismissSoftwareKeyboard)
-    val latestOnImeVisibleChange by rememberUpdatedState(onImeVisibleChange)
+    val latestOnImeVisibilityChange by rememberUpdatedState(onImeVisibilityChange)
 
     LaunchedEffect(anyModalActive, windowFocused, imeAnimating, systemImeVisible, showSoftwareKeyboard, resizeSuspended) {
         if (resizeSuspended && !anyModalActive && windowFocused && !imeAnimating) {
@@ -1971,7 +1971,7 @@ private fun ImeVisibilityTracker(
                 latestOnDismissSoftwareKeyboard()
             }
         }
-        latestOnImeVisibleChange(systemImeVisible)
+        latestOnImeVisibilityChange(systemImeVisible)
     }
 }
 

@@ -1931,13 +1931,19 @@ private fun ImeVisibilityTracker(
     val imeAnimating = WindowInsets.imeAnimationSource.getBottom(density) !=
         WindowInsets.imeAnimationTarget.getBottom(density)
 
+    val latestOnClearIgnoreImeHidden by rememberUpdatedState(onClearIgnoreImeHidden)
+    val latestOnReleaseResizeSuspension by rememberUpdatedState(onReleaseResizeSuspension)
+    val latestOnRequestTerminalFocus by rememberUpdatedState(onRequestTerminalFocus)
+    val latestOnDismissSoftwareKeyboard by rememberUpdatedState(onDismissSoftwareKeyboard)
+    val latestOnImeVisibleChange by rememberUpdatedState(onImeVisibleChange)
+
     LaunchedEffect(anyModalActive, windowFocused, imeAnimating, systemImeVisible, showSoftwareKeyboard, resizeSuspended) {
         if (resizeSuspended && !anyModalActive && windowFocused && !imeAnimating) {
             if (menuImeWasVisible && showSoftwareKeyboard && !systemImeVisible) {
                 delay(1000)
             }
             withFrameNanos { }
-            onReleaseResizeSuspension()
+            latestOnReleaseResizeSuspension()
         }
     }
 
@@ -1947,7 +1953,7 @@ private fun ImeVisibilityTracker(
     LaunchedEffect(systemImeVisible) {
         if (systemImeVisible) {
             hasImeBeenVisible = true
-            onClearIgnoreImeHidden()
+            latestOnClearIgnoreImeHidden()
         }
         if (
             shouldRecordSoftwareKeyboardDismissal(
@@ -1960,12 +1966,12 @@ private fun ImeVisibilityTracker(
             )
         ) {
             if (ignoreImeHiddenForBridgeId == latestCurrentBridgeId) {
-                onRequestTerminalFocus()
+                latestOnRequestTerminalFocus()
             } else {
-                onDismissSoftwareKeyboard()
+                latestOnDismissSoftwareKeyboard()
             }
         }
-        onImeVisibleChange(systemImeVisible)
+        latestOnImeVisibleChange(systemImeVisible)
     }
 }
 

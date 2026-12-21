@@ -45,12 +45,12 @@ fun ConnectBotApp(
     authRequired: Boolean,
     isAuthenticated: Boolean,
     themeMode: ThemeMode,
-    themeAccent: ThemeAccent = ThemeAccent.DYNAMIC,
     onAuthenticationSuccess: () -> Unit,
     onRetryMigration: () -> Unit,
     onSelectShortcut: (Host, String?, IconStyle) -> Unit,
     onNavigateToConsole: (Host) -> Unit,
     modifier: Modifier = Modifier,
+    themeAccent: ThemeAccent = ThemeAccent.DYNAMIC,
 ) {
     ConnectBotTheme(themeMode = themeMode, themeAccent = themeAccent) {
         when (appUiState) {

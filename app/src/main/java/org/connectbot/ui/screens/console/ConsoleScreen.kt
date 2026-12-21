@@ -1046,7 +1046,7 @@ fun ConsoleScreen(
         resizeSuspended = resizeSuspended,
         currentBridgeId = currentBridgeId,
         ignoreImeHiddenForBridgeId = ignoreImeHiddenForBridgeId,
-        onClearIgnoreImeHidden = { ignoreImeHiddenForBridgeId = null },
+        onClearImeIgnore = { ignoreImeHiddenForBridgeId = null },
         onReleaseResizeSuspension = { resizeSuspended = false },
         onRequestTerminalFocus = { termFocusRequester.requestFocus() },
         onDismissSoftwareKeyboard = { showSoftwareKeyboard = false },
@@ -1918,7 +1918,7 @@ private fun ImeVisibilityTracker(
     resizeSuspended: Boolean,
     currentBridgeId: UUID?,
     ignoreImeHiddenForBridgeId: UUID?,
-    onClearIgnoreImeHidden: () -> Unit,
+    onClearImeIgnore: () -> Unit,
     onReleaseResizeSuspension: () -> Unit,
     onRequestTerminalFocus: () -> Unit,
     onDismissSoftwareKeyboard: () -> Unit,
@@ -1931,7 +1931,7 @@ private fun ImeVisibilityTracker(
     val imeAnimating = WindowInsets.imeAnimationSource.getBottom(density) !=
         WindowInsets.imeAnimationTarget.getBottom(density)
 
-    val latestOnClearIgnoreImeHidden by rememberUpdatedState(onClearIgnoreImeHidden)
+    val latestOnClearImeIgnore by rememberUpdatedState(onClearImeIgnore)
     val latestOnReleaseResizeSuspension by rememberUpdatedState(onReleaseResizeSuspension)
     val latestOnRequestTerminalFocus by rememberUpdatedState(onRequestTerminalFocus)
     val latestOnDismissSoftwareKeyboard by rememberUpdatedState(onDismissSoftwareKeyboard)
@@ -1953,7 +1953,7 @@ private fun ImeVisibilityTracker(
     LaunchedEffect(systemImeVisible) {
         if (systemImeVisible) {
             hasImeBeenVisible = true
-            latestOnClearIgnoreImeHidden()
+            latestOnClearImeIgnore()
         }
         if (
             shouldRecordSoftwareKeyboardDismissal(

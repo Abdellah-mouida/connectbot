@@ -102,14 +102,19 @@ import org.connectbot.service.ModifierState
 import org.connectbot.service.TerminalBridge
 import org.connectbot.terminal.TerminalKeyCatalog
 import org.connectbot.ui.screens.keyboard.KeyboardViewModel
+import org.connectbot.ui.theme.rememberReducedMotion
 import org.connectbot.util.PreferenceConstants
 import java.util.UUID
 
 @Composable
-internal fun keyboardLabel(item: KeyboardItem, macros: List<KeyboardMacro>): String = if (item.kind == "layer") {
+internal fun keyboardLabel(
+    item: KeyboardItem,
+    macros: List<KeyboardMacro>,
+    resolvedMacro: KeyboardMacro? = null,
+): String = if (item.kind == "layer") {
     if (item.target == "next") stringResource(R.string.keyboard_fn) else stringResource(R.string.keyboard_layer_short, item.target.toIntOrNull() ?: 0)
 } else if (item.kind == "macro" || (item.kind == "key" && item.macroId != null)) {
-    macros.find { it.id == item.macroId }?.name ?: stringResource(R.string.keyboard_missing_macro)
+    (resolvedMacro ?: macros.find { it.id == item.macroId })?.name ?: stringResource(R.string.keyboard_missing_macro)
 } else if (TerminalKeyCatalog.byTarget(item.target)?.character != null || item.target.startsWith("keypad_")) {
     TerminalKeyCatalog.byTarget(item.target)?.displayName() ?: stringResource(R.string.keyboard_unsupported)
 } else {
@@ -192,7 +197,8 @@ internal fun ConfigurableTerminalKeyboard(
         bridge.keyboardErrors.collect { Toast.makeText(context, "$errorLabel: $it", Toast.LENGTH_LONG).show() }
     }
     val layout = config.layout(sessionSelection ?: selection) ?: return
-    val items = config.items.filter { it.layoutId == layout.id }
+    val items = remember(config.items, layout.id) { config.items.filter { it.layoutId == layout.id } }
+    val macrosById = remember(config.macros) { config.macros.associateBy { it.id } }
     if (runCatching { KeyboardDefaults.validate(layout, items) }.isFailure) {
         Text(stringResource(R.string.keyboard_unsupported), modifier = modifier)
         return
@@ -207,7 +213,7 @@ internal fun ConfigurableTerminalKeyboard(
             if (item.usesHapticFeedback(bumpy)) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             when (item.kind) {
                 "key" -> {
-                    bridge.sendConfiguredKey(item.target, config.macros.find { it.id == item.macroId }?.document)
+                    bridge.sendConfiguredKey(item.target, macrosById[item.macroId]?.document)
                 }
 
                 "modifier" -> {
@@ -215,7 +221,7 @@ internal fun ConfigurableTerminalKeyboard(
                     onShortcutModifierChange()
                 }
 
-                "macro" -> config.macros.find { it.id == item.macroId }?.let { bridge.sendKeyboardMacro(it.document) }
+                "macro" -> macrosById[item.macroId]?.let { bridge.sendKeyboardMacro(it.document) }
 
                 "app" -> when (item.target) {
                     "paste" -> onPasteRequest()
@@ -249,8 +255,9 @@ internal fun KeyboardGrid(
     interactive: Boolean = true,
 ) {
     var selectedLayer by remember(layout.id, sessionKey) { mutableIntStateOf(KeyboardLayers.initial(items)) }
-    val populated = KeyboardLayers.populated(items)
-    val layer = if (editing) activeLayer ?: 0 else selectedLayer.takeIf { it in populated } ?: KeyboardLayers.initial(items)
+    val populated = remember(items) { KeyboardLayers.populated(items) }
+    val macrosById = remember(macros) { macros.associateBy { it.id } }
+    val layer = if (editing) activeLayer ?: 0 else selectedLayer.takeIf { it in populated } ?: remember(items) { KeyboardLayers.initial(items) }
     val press: (KeyboardItem) -> Unit = { item ->
         if (!editing && item.kind == "layer") {
             val current = selectedLayer.takeIf { it in populated } ?: KeyboardLayers.initial(items)
@@ -261,6 +268,7 @@ internal fun KeyboardGrid(
     KeyboardRegions(layout, items, modifier) { regionLayout, regionItems, regionModifier ->
         KeyboardGridRegion(
             layout = regionLayout, items = regionItems, navigationItems = items, macros = macros,
+            macrosById = macrosById,
             layer = layer, press = press, editing = editing, unsupportedMacroIds = unsupportedMacroIds,
             modifierState = modifierState, imeVisible = imeVisible, composeActive = composeActive,
             onMove = onMove, playAnimation = playAnimation,
@@ -276,6 +284,7 @@ private fun KeyboardGridRegion(
     items: List<KeyboardItem>,
     navigationItems: List<KeyboardItem>,
     macros: List<KeyboardMacro>,
+    macrosById: Map<UUID, KeyboardMacro>,
     layer: Int,
     press: (KeyboardItem) -> Unit,
     editing: Boolean,
@@ -292,28 +301,31 @@ private fun KeyboardGridRegion(
     val horizontal = rememberScrollState()
     val vertical = rememberScrollState()
     val scrolling by rememberUpdatedState(onScrollInProgressChange)
+    val reducedMotion = rememberReducedMotion()
     LaunchedEffect(horizontal.isScrollInProgress, vertical.isScrollInProgress) {
         scrolling(horizontal.isScrollInProgress || vertical.isScrollInProgress)
     }
     DisposableEffect(Unit) { onDispose { scrolling(false) } }
-    LaunchedEffect(layout.id, playAnimation) {
-        if (playAnimation && !layout.fitToWidth) {
+    LaunchedEffect(layout.id, playAnimation, reducedMotion) {
+        if (playAnimation && !layout.fitToWidth && !reducedMotion) {
             delay(100)
             horizontal.animateScrollTo(horizontal.maxValue)
             delay(300)
             horizontal.animateScrollTo(0)
         }
     }
-    val visible = items.filter { it.layer == layer && (editing || it.visible) }
-    val columns = (items.maxOfOrNull { it.column + it.columnSpan } ?: 0).coerceIn(0, 1000)
-    val rows = (items.maxOfOrNull { it.row + it.rowSpan } ?: 0).coerceIn(0, 1000)
+    val visible = remember(items, layer, editing) {
+        items.filter { it.layer == layer && (editing || it.visible) }
+    }
+    val columns = remember(items) { (items.maxOfOrNull { it.column + it.columnSpan } ?: 0).coerceIn(0, 1000) }
+    val rows = remember(items) { (items.maxOfOrNull { it.row + it.rowSpan } ?: 0).coerceIn(0, 1000) }
     val width = layout.buttonWidth.takeIf { it.isFinite() && it > 0 }?.coerceAtMost(1000f) ?: 45f
     val height = layout.buttonHeight.takeIf { it.isFinite() && it > 0 }?.coerceAtMost(1000f) ?: 30f
     Box(modifier = modifier.then(if (layout.fitToWidth) Modifier else Modifier.horizontalScroll(horizontal, enabled = interactive).verticalScroll(vertical, enabled = interactive))) {
         Layout(content = {
             visible.forEach { item ->
                 key(item.id) {
-                    KeyboardGridButton(layout, item, macros, layer, press, items = navigationItems, editing = editing, unsupportedMacroIds = unsupportedMacroIds, modifierState = modifierState, imeVisible = imeVisible, composeActive = composeActive, onMove = onMove, interactive = interactive)
+                    KeyboardGridButton(layout, item, macros, layer, press, items = navigationItems, editing = editing, unsupportedMacroIds = unsupportedMacroIds, modifierState = modifierState, imeVisible = imeVisible, composeActive = composeActive, onMove = onMove, interactive = interactive, macrosById = macrosById)
                 }
             }
         }) { measurables, constraints ->
@@ -323,16 +335,23 @@ private fun KeyboardGridRegion(
                 if (fit && constraints.hasBoundedHeight && rows > 0) minOf(it, constraints.maxHeight / rows) else it
             }
             fun x(column: Int): Int = if (columns == 0) 0 else (column.toLong() * gridWidth / columns).toInt()
-            val placeables = measurables.zip(visible).map { (measurable, item) ->
-                measurable.measure(
-                    Constraints.fixed(
-                        (x(item.column + item.columnSpan) - x(item.column)).coerceIn(0, 16000),
-                        (cellHeight * item.rowSpan.coerceIn(1, 1000)).coerceAtMost(16000),
+            val placeables = ArrayList<androidx.compose.ui.layout.Placeable>(measurables.size)
+            for (i in measurables.indices) {
+                val item = visible[i]
+                placeables.add(
+                    measurables[i].measure(
+                        Constraints.fixed(
+                            (x(item.column + item.columnSpan) - x(item.column)).coerceIn(0, 16000),
+                            (cellHeight * item.rowSpan.coerceIn(1, 1000)).coerceAtMost(16000),
+                        ),
                     ),
                 )
             }
             layout(gridWidth, (cellHeight * rows).coerceAtMost(16000)) {
-                placeables.zip(visible).forEach { (placeable, item) -> placeable.place(x(item.column), item.row * cellHeight) }
+                for (i in placeables.indices) {
+                    val item = visible[i]
+                    placeables[i].place(x(item.column), item.row * cellHeight)
+                }
             }
         }
     }
@@ -355,8 +374,14 @@ internal fun KeyboardGridButton(
     imeVisible: Boolean = false,
     composeActive: Boolean = false,
     onMove: ((KeyboardItem, Int, Int) -> Unit)? = null,
+    macrosById: Map<UUID, KeyboardMacro>? = null,
 ) {
-    val label = keyboardLabel(item, macros)
+    val resolvedMacro = if (item.macroId != null) {
+        macrosById?.get(item.macroId) ?: macros.find { it.id == item.macroId }
+    } else {
+        null
+    }
+    val label = keyboardLabel(item, macros, resolvedMacro)
     val active = if (item.kind == "layer" && (item.target == layer.toString() || (item.target == "next" && layer != KeyboardLayers.initial(items)))) {
         ModifierLevel.LOCKED
     } else {
@@ -369,10 +394,11 @@ internal fun KeyboardGridButton(
             else -> ModifierLevel.OFF
         }
     }
+    val hasMacro = resolvedMacro != null
     val supported = when (item.kind) {
         "key" ->
             item.target in KeyboardDefaults.keys &&
-                (item.macroId == null || (item.macroId !in unsupportedMacroIds && macros.any { it.id == item.macroId }))
+                (item.macroId == null || (item.macroId !in unsupportedMacroIds && hasMacro))
 
         "modifier" -> item.target in KeyboardDefaults.modifiers
 
@@ -380,12 +406,14 @@ internal fun KeyboardGridButton(
 
         "layer" -> KeyboardLayers.destination(items, layer, item.target) != null
 
-        "macro" -> item.macroId !in unsupportedMacroIds && macros.any { it.id == item.macroId }
+        "macro" -> item.macroId !in unsupportedMacroIds && hasMacro
 
         else -> false
     }
-    val shortcut = macros.find { it.id == item.macroId }?.let { macro ->
-        runCatching { MacroFormat.decode(macro.document).singleOrNull() as? MacroAction.Key }.getOrNull()
+    val shortcut = remember(resolvedMacro?.id, resolvedMacro?.document) {
+        resolvedMacro?.let { macro ->
+            runCatching { MacroFormat.decode(macro.document).singleOrNull() as? MacroAction.Key }.getOrNull()
+        }
     }
     val combination = shortcut?.key?.let { target ->
         TerminalKeyCatalog.byTarget(target)?.let { key ->

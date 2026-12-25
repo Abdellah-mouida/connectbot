@@ -29,6 +29,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -56,6 +57,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ContentPaste
@@ -105,7 +108,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -134,6 +140,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
@@ -184,6 +191,8 @@ import org.connectbot.ui.components.TerminalKeyboard
 import org.connectbot.ui.components.UrlScanDialog
 import org.connectbot.ui.screens.keyboard.ConsoleKeyboardSettings
 import org.connectbot.ui.screens.keyboard.KeyboardWorkflowDialog
+import org.connectbot.ui.theme.motionTween
+import org.connectbot.ui.theme.rememberReducedMotion
 import org.connectbot.ui.theme.terminal
 import org.connectbot.util.PreferenceConstants
 import org.connectbot.util.UrlUtils
@@ -505,8 +514,10 @@ private fun ConsoleTerminalPage(
     val keyboardDensity = LocalDensity.current
     var keyboardHeight by remember { mutableStateOf(0.dp) }
     var consoleHeight by remember { mutableStateOf(480.dp) }
+    val reducedMotion = rememberReducedMotion()
     Box(modifier = modifier.onSizeChanged { consoleHeight = with(keyboardDensity) { it.height.toDp() } }) {
-        val fontResult = rememberTerminalTypefaceResultFromStoredValue(bridge.fontFamily)
+        val activeFontFamilyState = remember(bridge) { bridge.fontFamilyFlow }?.collectAsState()
+        val fontResult = rememberTerminalTypefaceResultFromStoredValue(activeFontFamilyState?.value ?: bridge.fontFamily)
         val coroutineScope = rememberCoroutineScope()
         val fontSize by bridge.fontSizeFlow.collectAsState()
         val fontWeight by bridge.fontWeightFlow.collectAsState()
@@ -514,6 +525,12 @@ private fun ConsoleTerminalPage(
             terminalTypefaceWithWeight(fontResult.typeface, fontWeight)
         }
         val delKeyMode by bridge.delKeyModeFlow.collectAsState()
+        val terminalColorState = remember(bridge) { bridge.terminalColorsFlow }?.collectAsState()?.value
+        val terminalBackgroundColor = terminalColorState?.background ?: Color.Black
+        val terminalForegroundColor = terminalColorState?.foreground ?: Color.White
+        val isDarkTerminal = terminalBackgroundColor.luminance() < 0.5f
+        val selectionBackground = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isDarkTerminal) 0.72f else 0.55f)
+        val selectionForeground = MaterialTheme.colorScheme.onPrimaryContainer
 
         LaunchedEffect(bridge, isActive) {
             if (isActive) bridge.transportMessages.collect { snackbarHostState.showSnackbar(it) }
@@ -541,6 +558,10 @@ private fun ConsoleTerminalPage(
                 .testTag("terminal"),
             typeface = terminalTypeface,
             initialFontSize = fontSize.sp,
+            backgroundColor = terminalBackgroundColor,
+            foregroundColor = terminalForegroundColor,
+            selectionBackgroundColor = selectionBackground,
+            selectionForegroundColor = selectionForeground,
             keyboardEnabled = true,
             showSoftKeyboard = showSoftwareKeyboard && isActive,
             resizeSuspended = resizeSuspended,
@@ -584,8 +605,8 @@ private fun ConsoleTerminalPage(
         if (isActive) {
             AnimatedVisibility(
                 visible = showExtraKeyboard,
-                enter = fadeIn(animationSpec = tween(durationMillis = 100)),
-                exit = fadeOut(animationSpec = tween(durationMillis = 100)),
+                enter = fadeIn(animationSpec = motionTween(durationMillis = 120, reducedMotion = reducedMotion)),
+                exit = fadeOut(animationSpec = motionTween(durationMillis = 100, reducedMotion = reducedMotion)),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .testTag("terminal_keyboard"),
@@ -1017,62 +1038,20 @@ fun ConsoleScreen(
         handleTerminalInteraction(isInteraction = false)
     }
 
-    // Track actual IME visibility using WindowInsets to detect user dismissing with back button
-    val imeInsets = WindowInsets.ime
-    val density = LocalDensity.current
-    val imeHeight = with(density) { imeInsets.getBottom(density).toDp() }
-    val systemImeVisible = imeHeight > 0.dp
-    val windowFocused = LocalWindowInfo.current.isWindowFocused
-    val imeAnimating = WindowInsets.imeAnimationSource.getBottom(density) !=
-        WindowInsets.imeAnimationTarget.getBottom(density)
-
-    // Popup dismissal precedes window focus restoration and the IME animation.
-    // Retain the PTY size through that transition, including menus opening dialogs.
-    LaunchedEffect(anyModalActive, windowFocused, imeAnimating, systemImeVisible, showSoftwareKeyboard) {
-        if (resizeSuspended && !anyModalActive && windowFocused && !imeAnimating) {
-            if (menuImeWasVisible && showSoftwareKeyboard && !systemImeVisible) {
-                // Focus can return before Android even starts restoring the IME.
-                // A visibility/animation change cancels this wait. If Android
-                // declines the request, eventually accept the keyboard-free size.
-                delay(1000)
-            }
-            withFrameNanos { }
-            resizeSuspended = false
-        }
-    }
-    var hasImeBeenVisible by remember { mutableStateOf(false) }
-    val latestCurrentBridgeId by rememberUpdatedState(currentBridgeId)
-
-    // Sync our state when user dismisses IME externally (back button)
-    LaunchedEffect(systemImeVisible) {
-        if (systemImeVisible) {
-            hasImeBeenVisible = true
-            ignoreImeHiddenForBridgeId = null
-        }
-        // Only sync to hidden state after IME has been visible at least once.
-        // This prevents canceling the keyboard before it has a chance to show.
-        // A focusable popup may temporarily hide the IME. Keep the user's request
-        // intact so termlib can restore it when the terminal window regains focus.
-        // Observe visibility transitions only: ending resize suspension must not
-        // reinterpret the same temporary hidden state as a Back-button dismissal.
-        if (
-            shouldRecordSoftwareKeyboardDismissal(
-                hasImeBeenVisible = hasImeBeenVisible,
-                systemImeVisible = systemImeVisible,
-                showSoftwareKeyboard = showSoftwareKeyboard,
-                windowFocused = windowFocused,
-                anyModalActive = anyModalActive,
-                resizeSuspended = resizeSuspended,
-            )
-        ) {
-            if (ignoreImeHiddenForBridgeId == latestCurrentBridgeId) {
-                termFocusRequester.requestFocus()
-            } else {
-                showSoftwareKeyboard = false
-            }
-        }
-        imeVisible = systemImeVisible
-    }
+    // Isolated IME tracker prevents per-frame IME inset changes from recomposing the whole ConsoleScreen.
+    ImeVisibilityTracker(
+        anyModalActive = anyModalActive,
+        menuImeWasVisible = menuImeWasVisible,
+        showSoftwareKeyboard = showSoftwareKeyboard,
+        resizeSuspended = resizeSuspended,
+        currentBridgeId = currentBridgeId,
+        ignoreImeHiddenForBridgeId = ignoreImeHiddenForBridgeId,
+        onClearImeIgnore = { ignoreImeHiddenForBridgeId = null },
+        onReleaseResizeSuspension = { resizeSuspended = false },
+        onRequestTerminalFocus = { termFocusRequester.requestFocus() },
+        onDismissSoftwareKeyboard = { showSoftwareKeyboard = false },
+        onImeVisibilityChange = { imeVisible = it },
+    )
 
     // Show the software keyboard after a hardware key dialog closes, unless a physical keyboard is connected
     LaunchedEffect(isHardwareKeyPromptActive) {
@@ -1507,11 +1486,11 @@ fun ConsoleScreen(
             val density = LocalDensity.current
             TopAppBar(
                 title = {
-                    Text(
-                        currentBridge?.host?.nickname
-                            ?: stringResource(R.string.console_default_title),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    ConsoleHeaderTitle(
+                        host = currentBridge?.host,
+                        connecting = connecting,
+                        disconnected = disconnected,
+                        sessionOpen = sessionOpen,
                     )
                 },
                 modifier = Modifier
@@ -1530,11 +1509,13 @@ fun ConsoleScreen(
                 colors = if (titleBarHide) {
                     // Translucent overlay when auto-hide is enabled
                     TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
                     )
                 } else {
-                    // Solid color when permanently visible
-                    TopAppBarDefaults.topAppBarColors()
+                    // Clean solid/elevated surface when permanently visible
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    )
                 },
                 actions = {
                     if (hasMultipleSessions) {
@@ -1840,23 +1821,82 @@ internal fun SessionPickerDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 320.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 items(
                     count = bridges.size,
                 ) { index ->
                     val bridge = bridges[index]
-                    TextButton(
+                    val isCurrent = index == currentBridgeIndex
+                    val statusColor = when {
+                        bridge.isDisconnected -> MaterialTheme.colorScheme.error
+                        bridge.isConnecting -> MaterialTheme.colorScheme.tertiary
+                        else -> MaterialTheme.colorScheme.primary
+                    }
+                    val remoteIdentity = remember(bridge.host) {
+                        formatRemoteIdentity(bridge.host)
+                    }
+                    Surface(
                         onClick = { onSelectBridge(index) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isCurrent) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (isCurrent) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant
+                            },
+                        ),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(
-                            text = if (index == currentBridgeIndex) {
-                                "\u2022 ${bridge.host.nickname}"
-                            } else {
-                                bridge.host.nickname
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(statusColor),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (isCurrent) "\u2022 ${bridge.host.nickname}" else bridge.host.nickname,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = if (isCurrent) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (remoteIdentity != null) {
+                                    Text(
+                                        text = remoteIdentity,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = FontFamily.Monospace,
+                                            letterSpacing = 0.sp,
+                                        ),
+                                        color = if (isCurrent) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1867,4 +1907,155 @@ internal fun SessionPickerDialog(
             }
         },
     )
+}
+
+@Composable
+private fun ImeVisibilityTracker(
+    anyModalActive: Boolean,
+    menuImeWasVisible: Boolean,
+    showSoftwareKeyboard: Boolean,
+    resizeSuspended: Boolean,
+    currentBridgeId: UUID?,
+    ignoreImeHiddenForBridgeId: UUID?,
+    onClearImeIgnore: () -> Unit,
+    onReleaseResizeSuspension: () -> Unit,
+    onRequestTerminalFocus: () -> Unit,
+    onDismissSoftwareKeyboard: () -> Unit,
+    onImeVisibilityChange: (Boolean) -> Unit,
+) {
+    val imeInsets = WindowInsets.ime
+    val density = LocalDensity.current
+    val systemImeVisible = imeInsets.getBottom(density) > 0
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    val imeAnimating = WindowInsets.imeAnimationSource.getBottom(density) !=
+        WindowInsets.imeAnimationTarget.getBottom(density)
+
+    val latestOnClearImeIgnore by rememberUpdatedState(onClearImeIgnore)
+    val latestOnReleaseResizeSuspension by rememberUpdatedState(onReleaseResizeSuspension)
+    val latestOnRequestTerminalFocus by rememberUpdatedState(onRequestTerminalFocus)
+    val latestOnDismissSoftwareKeyboard by rememberUpdatedState(onDismissSoftwareKeyboard)
+    val latestOnImeVisibilityChange by rememberUpdatedState(onImeVisibilityChange)
+
+    LaunchedEffect(anyModalActive, windowFocused, imeAnimating, systemImeVisible, showSoftwareKeyboard, resizeSuspended) {
+        if (resizeSuspended && !anyModalActive && windowFocused && !imeAnimating) {
+            if (menuImeWasVisible && showSoftwareKeyboard && !systemImeVisible) {
+                delay(1000)
+            }
+            withFrameNanos { }
+            latestOnReleaseResizeSuspension()
+        }
+    }
+
+    var hasImeBeenVisible by remember { mutableStateOf(false) }
+    val latestCurrentBridgeId by rememberUpdatedState(currentBridgeId)
+
+    LaunchedEffect(systemImeVisible) {
+        if (systemImeVisible) {
+            hasImeBeenVisible = true
+            latestOnClearImeIgnore()
+        }
+        if (
+            shouldRecordSoftwareKeyboardDismissal(
+                hasImeBeenVisible = hasImeBeenVisible,
+                systemImeVisible = systemImeVisible,
+                showSoftwareKeyboard = showSoftwareKeyboard,
+                windowFocused = windowFocused,
+                anyModalActive = anyModalActive,
+                resizeSuspended = resizeSuspended,
+            )
+        ) {
+            if (ignoreImeHiddenForBridgeId == latestCurrentBridgeId) {
+                latestOnRequestTerminalFocus()
+            } else {
+                latestOnDismissSoftwareKeyboard()
+            }
+        }
+        latestOnImeVisibilityChange(systemImeVisible)
+    }
+}
+
+private fun formatRemoteIdentity(host: Host): String? = when {
+    host.username.isNotBlank() && host.hostname.isNotBlank() -> {
+        val portSuffix = if (host.port != 22 && host.port > 0) ":${host.port}" else ""
+        "${host.username}@${host.hostname}$portSuffix"
+    }
+
+    host.hostname.isNotBlank() -> {
+        val portSuffix = if (host.port != 22 && host.port > 0) ":${host.port}" else ""
+        "${host.protocol}://${host.hostname}$portSuffix"
+    }
+
+    else -> null
+}
+
+@Composable
+private fun ConsoleHeaderTitle(
+    host: Host?,
+    connecting: Boolean,
+    disconnected: Boolean,
+    sessionOpen: Boolean,
+) {
+    val remoteIdentity = remember(host) { host?.let(::formatRemoteIdentity) }
+    val statusColor = when {
+        disconnected -> MaterialTheme.colorScheme.error
+        connecting -> MaterialTheme.colorScheme.tertiary
+        sessionOpen -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.outline
+    }
+    val statusLabel = when {
+        disconnected -> stringResource(R.string.connection_info_disconnected)
+        connecting -> stringResource(R.string.connection_info_connecting)
+        sessionOpen -> stringResource(R.string.connection_info_connected)
+        else -> null
+    }
+
+    Column(verticalArrangement = Arrangement.Center) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = host?.nickname ?: stringResource(R.string.console_default_title),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (host != null && statusLabel != null) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(statusColor.copy(alpha = 0.14f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(statusColor),
+                    )
+                    Text(
+                        text = statusLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
+                        color = statusColor,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        if (remoteIdentity != null) {
+            Text(
+                text = remoteIdentity,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 0.sp,
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }

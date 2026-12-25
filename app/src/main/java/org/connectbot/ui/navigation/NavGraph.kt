@@ -17,9 +17,17 @@
 
 package org.connectbot.ui.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
@@ -53,6 +61,7 @@ import org.connectbot.ui.screens.profiles.ProfileListScreen
 import org.connectbot.ui.screens.pubkeyeditor.PubkeyEditorScreen
 import org.connectbot.ui.screens.pubkeylist.PubkeyListScreen
 import org.connectbot.ui.screens.settings.SettingsScreen
+import org.connectbot.ui.theme.rememberReducedMotion
 import org.connectbot.util.IconStyle
 import timber.log.Timber
 import java.util.UUID
@@ -77,10 +86,41 @@ fun ConnectBotNavHost(
             navController.navigateSafely(route)
         },
     ) {
+        val reducedMotion = rememberReducedMotion()
+        val slideSpec = tween<IntOffset>(durationMillis = 220)
+        val fadeSpec = tween<Float>(durationMillis = 200)
         NavHost(
             navController = navController,
             startDestination = startDestination,
             modifier = modifier,
+            enterTransition = {
+                if (reducedMotion) {
+                    EnterTransition.None
+                } else {
+                    fadeIn(fadeSpec) + slideInHorizontally(slideSpec) { it / 12 }
+                }
+            },
+            exitTransition = {
+                if (reducedMotion) {
+                    ExitTransition.None
+                } else {
+                    fadeOut(tween(150))
+                }
+            },
+            popEnterTransition = {
+                if (reducedMotion) {
+                    EnterTransition.None
+                } else {
+                    fadeIn(fadeSpec)
+                }
+            },
+            popExitTransition = {
+                if (reducedMotion) {
+                    ExitTransition.None
+                } else {
+                    fadeOut(tween(160)) + slideOutHorizontally(slideSpec) { it / 12 }
+                }
+            },
         ) {
             composable(NavDestinations.HOST_LIST) {
                 HostListScreen(

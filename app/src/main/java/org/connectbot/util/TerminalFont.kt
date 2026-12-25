@@ -26,6 +26,7 @@ enum class TerminalFont(
     val googleFontName: String,
 ) {
     SYSTEM_DEFAULT("Default (Monospace)", ""),
+    CONSOLAS("Consolas", ""),
     JETBRAINS_MONO("JetBrains Mono", "JetBrains Mono"),
     FIRA_CODE("Fira Code", "Fira Code"),
     FIRA_MONO("Fira Mono", "Fira Mono"),

@@ -115,4 +115,23 @@ class AppViewModelThemeTest {
 
         assertEquals(ThemeMode.SYSTEM, viewModel.themeMode.value)
     }
+
+    @Test
+    fun themeMode_initializesFromPreference_whenAmoledSaved() = runTest {
+        `when`(prefs.getString(eq(PreferenceConstants.THEME_MODE), isNull())).thenReturn("AMOLED")
+        val vm = AppViewModel(migrator, prefs, dispatchers, notificationPermissionHelper)
+        advanceUntilIdle()
+
+        assertEquals(ThemeMode.AMOLED, vm.themeMode.value)
+    }
+
+    @Test
+    fun themeAccent_defaultsToDynamic_andUpdatesOnPreferenceChange() = runTest {
+        assertEquals(org.connectbot.util.ThemeAccent.DYNAMIC, viewModel.themeAccent.value)
+
+        `when`(prefs.getString(eq(PreferenceConstants.THEME_ACCENT), isNull())).thenReturn("EMERALD")
+        listenerCaptor.value.onSharedPreferenceChanged(prefs, PreferenceConstants.THEME_ACCENT)
+
+        assertEquals(org.connectbot.util.ThemeAccent.EMERALD, viewModel.themeAccent.value)
+    }
 }

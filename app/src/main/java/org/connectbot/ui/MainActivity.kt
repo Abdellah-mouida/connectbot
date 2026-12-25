@@ -183,6 +183,7 @@ class MainActivity : AppCompatActivity() {
             val isAuthenticated by appViewModel.isAuthenticated.collectAsState()
             val authOnLaunchEnabled = appViewModel.authOnLaunchEnabled
             val themeMode by appViewModel.themeMode.collectAsState()
+            val themeAccent by appViewModel.themeAccent.collectAsState()
             val navController = rememberNavController()
             val context = LocalContext.current
             var showPermissionRationale by remember { mutableStateOf(false) }
@@ -253,7 +254,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             if (showDisconnectAllDialog) {
-                ConnectBotTheme {
+                ConnectBotTheme(themeMode = themeMode, themeAccent = themeAccent) {
                     DisconnectAllDialog(
                         onDismiss = {
                             Timber.d("User cancelled disconnectAll")
@@ -280,7 +281,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             if (showPermissionRationale) {
-                ConnectBotTheme {
+                ConnectBotTheme(themeMode = themeMode, themeAccent = themeAccent) {
                     NotificationPermissionRationaleDialog(
                         onDismiss = {
                             Timber.d("User dismissed permission rationale, proceeding anyway")
@@ -335,6 +336,7 @@ class MainActivity : AppCompatActivity() {
                 authRequired = authOnLaunchEnabled,
                 isAuthenticated = isAuthenticated,
                 themeMode = themeMode,
+                themeAccent = themeAccent,
                 onAuthenticationSuccess = { appViewModel.onAuthenticationSuccess() },
                 onRetryMigration = { appViewModel.retryMigration() },
                 onSelectShortcut = { host, color, iconStyle ->

@@ -33,12 +33,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Error
@@ -70,6 +72,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -97,6 +100,7 @@ import org.connectbot.ui.screens.hosteditor.CryptoPolicyEditor
 import org.connectbot.ui.screens.hosteditor.policyLabel
 import org.connectbot.ui.theme.ConnectBotTheme
 import org.connectbot.util.LanguageDownloadState
+import org.connectbot.util.ThemeAccent
 import org.connectbot.util.ThemeMode
 import org.connectbot.util.isNotificationPermissionGranted
 import org.xmlpull.v1.XmlPullParser
@@ -219,6 +223,7 @@ fun SettingsScreen(
         onDefaultProfileChange = viewModel::updateDefaultProfile,
         onLanguageChange = viewModel::requestLanguage,
         onThemeModeChange = viewModel::updateThemeMode,
+        onThemeAccentChange = viewModel::updateThemeAccent,
         onRotationChange = viewModel::updateRotation,
         onFullscreenChange = viewModel::updateFullscreen,
         onTitleBarHideChange = viewModel::updateTitleBarHide,
@@ -295,6 +300,7 @@ fun SettingsScreenContent(
     onNotificationSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
     highlightItem: String? = null,
+    onThemeAccentChange: (ThemeAccent) -> Unit = {},
     onZmodemChange: (Boolean) -> Unit = {},
     onNavigateToKeyboard: () -> Unit = {},
     onPivSessionIdleChange: (String) -> Unit = {},
@@ -534,14 +540,44 @@ fun SettingsScreenContent(
                     ThemeMode.SYSTEM -> stringResource(R.string.pref_theme_system)
                     ThemeMode.LIGHT -> stringResource(R.string.pref_theme_light)
                     ThemeMode.DARK -> stringResource(R.string.pref_theme_dark)
+                    ThemeMode.AMOLED -> stringResource(R.string.pref_theme_amoled)
+                    ThemeMode.MIDNIGHT -> stringResource(R.string.pref_theme_midnight)
+                    ThemeMode.NORD -> stringResource(R.string.pref_theme_nord)
                 },
                 value = uiState.themeMode.name,
                 entries = listOf(
                     stringResource(R.string.pref_theme_system) to ThemeMode.SYSTEM.name,
                     stringResource(R.string.pref_theme_light) to ThemeMode.LIGHT.name,
                     stringResource(R.string.pref_theme_dark) to ThemeMode.DARK.name,
+                    stringResource(R.string.pref_theme_amoled) to ThemeMode.AMOLED.name,
+                    stringResource(R.string.pref_theme_midnight) to ThemeMode.MIDNIGHT.name,
+                    stringResource(R.string.pref_theme_nord) to ThemeMode.NORD.name,
                 ),
                 onValueChange = { onThemeModeChange(ThemeMode.fromString(it)) },
+            )
+        }
+
+        row(R.string.pref_theme_accent_title) { label, _ ->
+            ListPreference(
+                title = label,
+                summary = when (uiState.themeAccent) {
+                    ThemeAccent.DYNAMIC -> stringResource(R.string.pref_theme_accent_dynamic)
+                    ThemeAccent.CYAN -> stringResource(R.string.pref_theme_accent_cyan)
+                    ThemeAccent.EMERALD -> stringResource(R.string.pref_theme_accent_emerald)
+                    ThemeAccent.VIOLET -> stringResource(R.string.pref_theme_accent_violet)
+                    ThemeAccent.AMBER -> stringResource(R.string.pref_theme_accent_amber)
+                    ThemeAccent.CORAL -> stringResource(R.string.pref_theme_accent_coral)
+                },
+                value = uiState.themeAccent.name,
+                entries = listOf(
+                    stringResource(R.string.pref_theme_accent_dynamic) to ThemeAccent.DYNAMIC.name,
+                    stringResource(R.string.pref_theme_accent_cyan) to ThemeAccent.CYAN.name,
+                    stringResource(R.string.pref_theme_accent_emerald) to ThemeAccent.EMERALD.name,
+                    stringResource(R.string.pref_theme_accent_violet) to ThemeAccent.VIOLET.name,
+                    stringResource(R.string.pref_theme_accent_amber) to ThemeAccent.AMBER.name,
+                    stringResource(R.string.pref_theme_accent_coral) to ThemeAccent.CORAL.name,
+                ),
+                onValueChange = { onThemeAccentChange(ThemeAccent.fromString(it)) },
             )
         }
 
@@ -830,12 +866,12 @@ private fun PreferenceCategory(
     title: String,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier) {
+    Column(modifier = modifier.padding(top = 8.dp)) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
         )
     }
 }
@@ -851,7 +887,12 @@ private fun SwitchPreference(
 ) {
     Column(modifier = modifier) {
         ListItem(
-            supportingContent = { Text(summary) },
+            supportingContent = {
+                Text(
+                    text = summary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
             trailingContent = {
                 Switch(
                     checked = checked,
@@ -863,7 +904,7 @@ private fun SwitchPreference(
             ),
             modifier = Modifier.clickable { onCheckedChange(!checked) },
         ) { Text(title) }
-        HorizontalDivider()
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
     }
 }
 
@@ -877,7 +918,7 @@ private fun NotificationChannelsPreference(
             trailingContent = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null) },
             modifier = Modifier.clickable(onClick = onClick),
         ) { Text(stringResource(R.string.pref_notification_channels_title)) }
-        HorizontalDivider()
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
     }
 }
 
@@ -893,10 +934,15 @@ private fun TextPreference(
 
     Column(modifier = modifier) {
         ListItem(
-            supportingContent = { Text(summary) },
+            supportingContent = {
+                Text(
+                    text = summary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
             modifier = Modifier.clickable { showDialog = true },
         ) { Text(title) }
-        HorizontalDivider()
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
 
         if (showDialog) {
             TextPreferenceDialog(
@@ -944,10 +990,15 @@ private fun ListPreference(
 
     Column(modifier = modifier) {
         ListItem(
-            supportingContent = { Text(summary) },
+            supportingContent = {
+                Text(
+                    text = summary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
             modifier = Modifier.clickable { showDialog = true },
         ) { Text(title) }
-        HorizontalDivider()
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
 
         if (showDialog) {
             ListPreferenceDialog(
@@ -978,8 +1029,29 @@ private fun ListPreferenceDialog(
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 entries.forEach { (label, entryValue) ->
+                    val isSelected = entryValue == value
                     ListItem(
-                        modifier = Modifier.clickable { onConfirm(entryValue) },
+                        trailingContent = if (isSelected) {
+                            {
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        colors = ListItemDefaults.colors(
+                            containerColor = if (isSelected) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                            } else {
+                                Color.Transparent
+                            },
+                        ),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onConfirm(entryValue) },
                     ) { Text(label) }
                 }
             }
@@ -1017,10 +1089,15 @@ private fun LanguageListPreference(
 
     Column(modifier = modifier) {
         ListItem(
-            supportingContent = { Text(summary) },
+            supportingContent = {
+                Text(
+                    text = summary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
             modifier = Modifier.clickable { showDialog = true },
         ) { Text(title) }
-        HorizontalDivider()
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
 
         if (showDialog) {
             LanguageListPreferenceDialog(
@@ -1125,10 +1202,15 @@ private fun ListPreferenceWithCustom(
 
     Column(modifier = modifier) {
         ListItem(
-            supportingContent = { Text(summary) },
+            supportingContent = {
+                Text(
+                    text = summary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
             modifier = Modifier.clickable { showDialog = true },
         ) { Text(title) }
-        HorizontalDivider()
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
 
         if (showDialog) {
             ListPreferenceWithCustomDialog(

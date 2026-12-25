@@ -26,6 +26,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -42,23 +43,33 @@ internal fun KeyboardRegions(
     modifier: Modifier = Modifier,
     content: @Composable (KeyboardLayout, List<KeyboardItem>, Modifier) -> Unit,
 ) {
-    val pinned = if (layout.fitToWidth) emptyList() else items.filter { it.pinned }
-    val scrolling = if (layout.fitToWidth) fittedKeyboardItems(items) else items.filterNot { it.pinned }
+    val pinned = remember(layout.fitToWidth, items) {
+        if (layout.fitToWidth) emptyList() else items.filter { it.pinned }
+    }
+    val scrolling = remember(layout.fitToWidth, items) {
+        if (layout.fitToWidth) fittedKeyboardItems(items) else items.filterNot { it.pinned }
+    }
+    val regions = remember(pinned, scrolling) {
+        buildList {
+            if (scrolling.isNotEmpty()) add(false to scrolling)
+            if (pinned.isNotEmpty()) add(true to pinned)
+        }
+    }
     val direction = LocalLayoutDirection.current
     BoxWithConstraints(modifier) {
         val viewportWidth = maxWidth
         val viewportHeight = maxHeight
-        val columns = (pinned.maxOfOrNull { it.column + it.columnSpan } ?: 0).coerceIn(0, 1000)
+        val columns = remember(pinned) { (pinned.maxOfOrNull { it.column + it.columnSpan } ?: 0).coerceIn(0, 1000) }
         val width = layout.buttonWidth.takeIf { it.isFinite() && it > 0 } ?: 45f
         val height = layout.buttonHeight.takeIf { it.isFinite() && it > 0 } ?: 30f
         val requestedWidth = (columns * width).coerceIn(0f, 16000f).dp
         val dockWidth = minOf(requestedWidth, if (scrolling.isEmpty()) maxWidth else (maxWidth - 3.dp).coerceAtLeast(0.dp) / 2)
         CompositionLocalProvider(LocalLayoutDirection provides direction) {
             Row {
-                listOf(false to scrolling, true to pinned).filter { it.second.isNotEmpty() }.forEach { (isPinned, regionItems) ->
+                regions.forEach { (isPinned, regionItems) ->
                     key(isPinned) {
                         if (isPinned && scrolling.isNotEmpty()) {
-                            val rows = items.maxOf { it.row + it.rowSpan }.coerceIn(1, 1000)
+                            val rows = remember(items) { items.maxOf { it.row + it.rowSpan }.coerceIn(1, 1000) }
                             VerticalDivider(
                                 thickness = 3.dp,
                                 modifier = Modifier.width(3.dp).height(minOf(viewportHeight, (rows * height).coerceIn(1f, 16000f).dp)),

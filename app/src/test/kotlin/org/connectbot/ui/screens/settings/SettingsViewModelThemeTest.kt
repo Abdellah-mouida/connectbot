@@ -117,4 +117,22 @@ class SettingsViewModelThemeTest {
 
         verify(prefsEditor).putString(PreferenceConstants.THEME_MODE, "DARK")
     }
+
+    @Test
+    fun updateThemeMode_amoled_updatesStateAndWritesPreferences() = runTest {
+        viewModel.updateThemeMode(ThemeMode.AMOLED)
+        advanceUntilIdle()
+
+        assertEquals(ThemeMode.AMOLED, viewModel.uiState.value.themeMode)
+        verify(prefsEditor).putString(PreferenceConstants.THEME_MODE, "AMOLED")
+    }
+
+    @Test
+    fun updateThemeAccent_updatesStateAndWritesPreferences() = runTest {
+        viewModel.updateThemeAccent(org.connectbot.util.ThemeAccent.VIOLET)
+        advanceUntilIdle()
+
+        assertEquals(org.connectbot.util.ThemeAccent.VIOLET, viewModel.uiState.value.themeAccent)
+        verify(prefsEditor).putString(PreferenceConstants.THEME_ACCENT, "VIOLET")
+    }
 }
